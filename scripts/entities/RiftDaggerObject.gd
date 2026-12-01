@@ -24,6 +24,11 @@ var _local_offset: Vector2 = Vector2.ZERO
 
 var _player: Node2D = null
 var _mark_system: MarkSystem = null
+var _tether_line: Line2D = null
+var _flight_trail: Line2D = null
+var _trail_pts: PackedVector2Array = PackedVector2Array()
+var _glow_sprite: Sprite2D = null
+var _stick_burst: GPUParticles2D = null
 
 
 func launch(
@@ -47,6 +52,38 @@ func launch(
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	_flight_trail = ProceduralTextures.create_tapered_trail(6.5, Color(0.13, 0.90, 0.98, 0.85), Color(0.55, 0.35, 0.97, 0.0), true)
+	_flight_trail.top_level = true
+	_flight_trail.z_index = -1
+	add_child(_flight_trail)
+
+	_tether_line = ProceduralTextures.create_tapered_trail(3.2, Color(0.18, 0.92, 0.98, 0.55), Color(0.66, 0.33, 0.97, 0.16), true)
+	_tether_line.width_curve = null
+	_tether_line.top_level = true
+	_tether_line.visible = false
+	_tether_line.z_index = -1
+	add_child(_tether_line)
+
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow_sprite = Sprite2D.new()
+	_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(64)
+	_glow_sprite.material = add_mat
+	_glow_sprite.scale = Vector2(0.75, 0.75)
+	_glow_sprite.modulate = Color(0.15, 0.88, 0.98, 0.38)
+	add_child(_glow_sprite)
+
+	_stick_burst = ProceduralTextures.create_burst_particles({
+		"amount": 16,
+		"lifetime": 0.35,
+		"min_speed": 45.0,
+		"max_speed": 145.0,
+		"color_start": Color(0.22, 0.94, 1.0, 0.95),
+		"color_end": Color(0.66, 0.33, 0.97, 0.0),
+		"min_scale": 0.28,
+		"max_scale": 0.65,
+	})
+	add_child(_stick_burst)
 
 
 func _physics_process(delta: float) -> void:
@@ -72,7 +109,38 @@ func _physics_process(delta: float) -> void:
 			_tick_stick(delta)
 		State.STUCK_GROUND:
 			_tick_stick(delta)
+	_update_visual_lines()
 	queue_redraw()
+
+
+func _update_visual_lines() -> void:
+	if state == State.FLYING:
+		var updated := PackedVector2Array([global_position])
+		for i in range(mini(_trail_pts.size(), 9)):
+			updated.append(_trail_pts[i])
+		_trail_pts = updated
+		if _flight_trail != null:
+			_flight_trail.points = _trail_pts
+			_flight_trail.visible = true
+		if _tether_line != null:
+			_tether_line.visible = false
+	else:
+		if _flight_trail != null:
+			_flight_trail.visible = false
+		if _tether_line != null and _player != null and is_instance_valid(_player):
+			_tether_line.visible = true
+			var segs := 11
+			var a := global_position
+			var b := _player.global_position
+			var d := (b - a)
+			var perp := Vector2(-d.y, d.x).normalized() if d.length_squared() > 1.0 else Vector2.UP
+			var pts := PackedVector2Array()
+			for i in range(segs + 1):
+				var frac := float(i) / float(segs)
+				var base := a.lerp(b, frac)
+				var wave := sin(_pulse_time * 16.0 + float(i) * 0.95) * 4.5 * sin(PI * frac)
+				pts.append(base + perp * wave)
+			_tether_line.points = pts
 
 
 func _tick_stick(delta: float) -> void:
@@ -100,11 +168,17 @@ func _on_body_entered(body: Node2D) -> void:
 	DamageSystem.apply_hit(body, _damage, {"source": "rift_dagger", "hit_pos": global_position})
 	GameEvents.emit_vfx("hit", global_position, {"kind": "rift"})
 	GameEvents.emit_sfx("mark_apply")
+	if _stick_burst != null:
+		_stick_burst.restart()
+		_stick_burst.emitting = true
 
 
 func _enter_ground_stick() -> void:
 	state = State.STUCK_GROUND
 	_stick_remaining = _stick_duration
+	if _stick_burst != null:
+		_stick_burst.restart()
+		_stick_burst.emitting = true
 
 
 func get_blink_destination(behind_offset: float) -> Vector2:
@@ -119,21 +193,21 @@ func _draw() -> void:
 	var ratio := 1.0 if state == State.FLYING else clampf(_stick_remaining / maxf(0.1, _stick_duration), 0.0, 1.0)
 	var pulse := 1.0 + 0.14 * sin(_pulse_time * 10.0)
 
-	# Tether hint toward player when stuck
-	if state != State.FLYING and _player != null and is_instance_valid(_player):
-		var local_p := to_local(_player.global_position)
-		draw_line(Vector2.ZERO, local_p, Color(0.13, 0.83, 0.93, 0.22), 1.5)
-
-	# Countdown ring
+	# Countdown & rotating rune ring when anchored
 	if state != State.FLYING:
-		draw_arc(Vector2.ZERO, 20.0 * pulse, -PI * 0.5, -PI * 0.5 + TAU * ratio, 24, Color("#22d3ee"), 2.2)
+		var r_spin := _pulse_time * 2.2
+		draw_arc(Vector2.ZERO, 20.0 * pulse, -PI * 0.5, -PI * 0.5 + TAU * ratio, 24, Color("#22d3ee"), 2.4)
+		for i in range(3):
+			var a := r_spin + float(i) * (TAU / 3.0)
+			draw_arc(Vector2.ZERO, 26.5, a, a + 0.72, 10, Color(0.66, 0.33, 0.97, 0.75), 1.6)
 
-	# Glowing Rift Dagger silhouette
+	# Glowing twin-edge Rift Dagger silhouette
 	var poly := PackedVector2Array([
-		Vector2(17.0, 0.0),
-		Vector2(-6.0, -6.5),
+		Vector2(18.0, 0.0),
+		Vector2(-5.5, -7.0),
 		Vector2(-2.0, 0.0),
-		Vector2(-6.0, 6.5),
+		Vector2(-5.5, 7.0),
 	])
 	draw_colored_polygon(poly, Color("#22d3ee"))
 	draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE, 1.4)
+	draw_line(Vector2(-2.0, 0.0), Vector2(14.0, 0.0), Color("#f8fafc"), 1.6)

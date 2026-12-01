@@ -1,10 +1,10 @@
 class_name Arena
 extends Node2D
 
-## Fixed single-screen dark shadow-neon arena with per-area color themes,
-## boundary collision walls, entity layers, and screen-shake camera.
+## Fixed single-screen dark shadow-neon arena:
+## manages boundary collision walls, entity layers, and screen-shake camera.
+## Visual background rendering lives cleanly in child ArenaEnvironment.
 
-var _theme: Dictionary = GameConfig.AREA_THEMES[1]
 var _shake_intensity: float = 0.0
 var _shake_timer: float = 0.0
 var _base_cam_pos: Vector2 = GameConfig.VIEWPORT_SIZE * 0.5
@@ -26,8 +26,6 @@ func _ready() -> void:
 	_build_boundary_walls()
 	if not GameEvents.screen_shake_requested.is_connected(_on_shake_requested):
 		GameEvents.screen_shake_requested.connect(_on_shake_requested)
-	if not GameEvents.area_started.is_connected(_on_area_started):
-		GameEvents.area_started.connect(_on_area_started)
 	if not GameEvents.damage_dealt.is_connected(_on_damage_dealt):
 		GameEvents.damage_dealt.connect(_on_damage_dealt)
 
@@ -60,11 +58,6 @@ func clear_arena_objects() -> void:
 		enemies_layer.clear_all()
 
 
-func _on_area_started(_area_index: int, theme: Dictionary) -> void:
-	_theme = theme
-	queue_redraw()
-
-
 func _on_shake_requested(intensity: float, duration: float) -> void:
 	_shake_intensity = maxf(_shake_intensity, intensity)
 	_shake_timer = maxf(_shake_timer, duration)
@@ -94,36 +87,3 @@ func _build_boundary_walls() -> void:
 		cs.shape = shape
 		cs.position = box.position + box.size * 0.5
 		walls.add_child(cs)
-
-
-func _draw() -> void:
-	# Outer dark void frame
-	draw_rect(Rect2(Vector2.ZERO, GameConfig.VIEWPORT_SIZE), Color("#05060a"))
-
-	var r := GameConfig.ARENA_RECT
-	var floor_col: Color = _theme.get("floor", Color("#0b0d14"))
-	var grid_col: Color = _theme.get("grid", Color("#192033"))
-	var border_col: Color = _theme.get("border", Color("#38bdf8"))
-	var accent_col: Color = _theme.get("accent", Color("#22d3ee"))
-
-	draw_rect(r, floor_col)
-
-	# Subtle tactical grid inside arena
-	var step := 64.0
-	var x := r.position.x + step
-	while x < r.position.x + r.size.x:
-		draw_line(Vector2(x, r.position.y), Vector2(x, r.position.y + r.size.y), grid_col, 1.0)
-		x += step
-	var y := r.position.y + step
-	while y < r.position.y + r.size.y:
-		draw_line(Vector2(r.position.x, y), Vector2(r.position.x + r.size.x, y), grid_col, 1.0)
-		y += step
-
-	# Center ritual sigil accent
-	var center := r.position + r.size * 0.5
-	draw_arc(center, 110.0, 0.0, TAU, 48, Color(accent_col, 0.14), 2.0)
-	draw_arc(center, 165.0, 0.0, TAU, 56, Color(border_col, 0.08), 1.5)
-
-	# Neon arena border
-	draw_rect(r, Color(border_col, 0.25), false, 8.0)
-	draw_rect(r, border_col, false, 2.2)

@@ -52,6 +52,8 @@ signal dev_settings_changed()
 
 var hud_layout_preset: int = GameConfig.HudLayoutPreset.CLASSIC_BOTTOM_CENTER
 var ult_meter_style: int = GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR
+var arena_visual_style: int = GameConfig.ArenaVisualStyle.AUTO_BY_AREA
+var player_skin: int = GameConfig.PlayerSkin.CYBER_NINJA
 var show_damage_numbers: bool = false
 var show_debug_cones: bool = false
 var screen_shake_enabled: bool = true
@@ -74,6 +76,8 @@ func emit_shake(intensity: float, duration: float = 0.14) -> void:
 func apply_settings(settings: Dictionary) -> void:
 	hud_layout_preset = int(settings.get("hud_layout_preset", hud_layout_preset))
 	ult_meter_style = int(settings.get("ult_meter_style", ult_meter_style))
+	arena_visual_style = int(settings.get("arena_visual_style", arena_visual_style))
+	player_skin = int(settings.get("player_skin", player_skin))
 	show_damage_numbers = bool(settings.get("show_damage_numbers", show_damage_numbers))
 	show_debug_cones = bool(settings.get("show_debug_cones", show_debug_cones))
 	screen_shake_enabled = bool(settings.get("screen_shake_enabled", screen_shake_enabled))
@@ -85,6 +89,8 @@ func export_settings() -> Dictionary:
 	return {
 		"hud_layout_preset": hud_layout_preset,
 		"ult_meter_style": ult_meter_style,
+		"arena_visual_style": arena_visual_style,
+		"player_skin": player_skin,
 		"show_damage_numbers": show_damage_numbers,
 		"show_debug_cones": show_debug_cones,
 		"screen_shake_enabled": screen_shake_enabled,

@@ -19,6 +19,19 @@ enum UltMeterStyle {
 	CIRCULAR_RIFT_CORE = 1,
 }
 
+enum ArenaVisualStyle {
+	AUTO_BY_AREA = 0,
+	STYLE_A_CYBER_OBSIDIAN = 1,
+	STYLE_B_REACTIVE_VOID = 2,
+}
+
+enum PlayerSkin {
+	CYBER_NINJA = 0,
+	SPECTRAL_HOLOGRAM = 1,
+	VOID_RONIN = 2,
+	NEON_WIREFRAME = 3,
+}
+
 const AREA_THEMES := {
 	1: {
 		"name": "Shadow Courtyard",

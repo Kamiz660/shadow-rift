@@ -22,7 +22,9 @@ var _trail_color: Color = Color("#22d3ee")
 var _traveled: float = 0.0
 var _spawn_pos: Vector2 = Vector2.ZERO
 var _hit_ids: Dictionary = {}
-var _trail_points: Array[Vector2] = []
+var _trail_points: PackedVector2Array = PackedVector2Array()
+var _trail_line: Line2D = null
+var _glow_sprite: Sprite2D = null
 
 
 func configure(opts: Dictionary) -> void:
@@ -41,6 +43,7 @@ func configure(opts: Dictionary) -> void:
 	_trail_color = opts.get("trail_color", Color("#22d3ee") if is_player else Color("#f43f5e"))
 	_spawn_pos = global_position
 	rotation = direction.angle()
+	_setup_trail_and_glow()
 
 	if is_player:
 		collision_layer = 1 << 3 # Layer 4: player_projectiles
@@ -54,14 +57,41 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 
+func _setup_trail_and_glow() -> void:
+	if _trail_line == null:
+		var w := 6.5 if kind == "hunter" else (7.0 if not is_player else 4.2)
+		_trail_line = ProceduralTextures.create_tapered_trail(
+			w,
+			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.78),
+			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.0),
+			true
+		)
+		_trail_line.top_level = true
+		_trail_line.z_index = -1
+		add_child(_trail_line)
+	if _glow_sprite == null:
+		var add_mat := CanvasItemMaterial.new()
+		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_glow_sprite = Sprite2D.new()
+		_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(32)
+		_glow_sprite.material = add_mat
+		var g_s := 0.56 if kind == "hunter" else (0.62 if not is_player else 0.42)
+		_glow_sprite.scale = Vector2(g_s, g_s)
+		_glow_sprite.modulate = Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.45)
+		add_child(_glow_sprite)
+
+
 func _physics_process(delta: float) -> void:
 	var step := speed * delta
 	global_position += direction * step
 	_traveled += step
 
-	_trail_points.push_front(global_position)
-	if _trail_points.size() > 7:
-		_trail_points.pop_back()
+	var updated := PackedVector2Array([global_position])
+	for i in range(mini(_trail_points.size(), 9)):
+		updated.append(_trail_points[i])
+	_trail_points = updated
+	if _trail_line != null:
+		_trail_line.points = _trail_points
 	queue_redraw()
 
 	if _traveled >= max_range or not GameConfig.ARENA_RECT.grow(20.0).has_point(global_position):
@@ -146,24 +176,27 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 
 
 func _draw() -> void:
-	if _trail_points.size() > 1:
-		for i in range(_trail_points.size() - 1):
-			var local_a := to_local(_trail_points[i])
-			var local_b := to_local(_trail_points[i + 1])
-			var alpha := 0.55 * (1.0 - float(i) / float(_trail_points.size()))
-			draw_line(local_a, local_b, Color(_trail_color, alpha), 3.0 if kind == "hunter" else 2.0)
-
 	if is_player:
-		var len_tip := 16.0 if kind == "hunter" else 12.0
-		var wing := 5.5 if kind == "hunter" else 4.2
+		var len_tip := 17.5 if kind == "hunter" else 13.0
+		var wing := 6.0 if kind == "hunter" else 4.4
 		var poly := PackedVector2Array([
 			Vector2(len_tip, 0.0),
-			Vector2(-len_tip * 0.45, -wing),
+			Vector2(-len_tip * 0.35, -wing),
+			Vector2(-len_tip * 0.6, -wing * 0.4),
 			Vector2(-len_tip * 0.25, 0.0),
-			Vector2(-len_tip * 0.45, wing),
+			Vector2(-len_tip * 0.6, wing * 0.4),
+			Vector2(-len_tip * 0.35, wing),
 		])
 		draw_colored_polygon(poly, _color)
-		draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE, 1.2)
+		draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE, 1.3)
+		draw_line(Vector2(-2.0, 0.0), Vector2(len_tip * 0.65, 0.0), Color("#f8fafc"), 1.6)
 	else:
-		draw_circle(Vector2.ZERO, 7.0, _color)
-		draw_circle(Vector2.ZERO, 3.5, Color("#fff1f2"))
+		# Crisp glowing enemy energy orb with rotating diamond ring
+		draw_circle(Vector2.ZERO, 8.2, Color(_color, 0.32))
+		draw_circle(Vector2.ZERO, 6.2, _color)
+		draw_circle(Vector2.ZERO, 3.0, Color("#fff1f2"))
+		var spin := _traveled * 0.05
+		for i in range(4):
+			var a := spin + float(i) * (PI * 0.5)
+			var pt := Vector2.RIGHT.rotated(a) * 8.0
+			draw_circle(pt, 1.5, Color("#fecdd3"))

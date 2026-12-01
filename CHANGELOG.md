@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0] - 2026-12-01
+
+### Changed & Added (Code-Driven Visual Overhaul)
+- **Git Version Control & Rollback:** Initialized local Git repository inside `godot-game/` with `.gitignore` (excluding `.godot/` cache), baseline commit `chore: baseline v0.5.0-rebalanced before visual overhaul`, and tag `v0.5.0-rebalanced` alongside `.checkpoints/RESTORE.md`.
+- **Shared Procedural Texture & VFX Factories (`ProceduralTextures.gd`):** Synchronous `FastNoiseLite` seamless Perlin/Cellular textures, `GradientTexture2D` radial light/glow discs, tapered additive `Line2D` ribbon helper, and `ParticleProcessMaterial` burst builder with zero external PNGs.
+- **Arena Environments (`ArenaEnvironment.gd` + Dev Switcher):** Extracted arena rendering out of `Arena.gd` into Style A (`arena_obsidian.gdshader`: cellular obsidian facets + sweeping circuit pulse) and Style B (`arena_void_fog.gdshader`: dual-octave void mist + combat-reactive ripple rings), framed with perimeter monoliths, corner brackets, rotating ritual sigils, and `GPUParticles2D` motes.
+- **Player Visual Separation & 4 Rendering-Distinct Skins (`PlayerVisuals.gd`):** Extracted `_draw()` and Rebirth particles out of `Player.gd` into `PlayerVisuals` (shared with `MenuShowcase.gd`), adding Verlet `Line2D` cloth scarf, attack squash-stretch `Tween`, `AnimationPlayer` + `rebirth_dissolve.gdshader` Rebirth sequence, `GPUParticles2D` sparks, and 4 live-selectable skins (`CYBER_NINJA`, `SPECTRAL_HOLOGRAM` via `skin_hologram.gdshader`, `VOID_RONIN` via `FastNoiseLite` `Polygon2D` + `skin_void_ronin.gdshader`, `NEON_WIREFRAME` via additive gyroscope geometry).
+- **Articulated Enemy Constructs & Death Dissolve (`EnemyVisuals.gd`, `EnemyBase.gd`):** Upgraded `MeleeHunter`, `RangedShooter`, and `HeavyGuardian` (+ Boss Sovereign) into multi-part animated constructs with flared fins/orbiting emitters/shield pauldrons + `enemy_dissolve_flash.gdshader` hit-flash and `0.24s` death dissolve without altering gameplay wave-clear timing.
+- **Tapered `Line2D` Trails & `GPUParticles2D` VFX:** Replaced manual `draw_line` projectile trails with tapered `Line2D` ribbons (`Projectile.gd`), added oscillating energy tether + rotating rune rings to `RiftDaggerObject.gd`, and upgraded `BackstabCritEffect`, `HitEffect`, `TeleportEffect`, `DashEffect`, and `BladeStormEffect` with `GPUParticles2D`, `Line2D` arcs, and `Tween` choreography.
+- **Embedded Subwindows (`project.godot`):** Enabled `window/subwindows/embed_subwindows=true` so `OptionButton` dropdowns scale natively inside the `1280x720` viewport.
+
 ## [0.5.0] - 2026-12-01
 
 ### Changed

@@ -18,6 +18,8 @@ signal main_menu_requested()
 
 @onready var _layout_opt: OptionButton = $Center/Panel/VBox/DevGrid/LayoutOption
 @onready var _ult_opt: OptionButton = $Center/Panel/VBox/DevGrid/UltStyleOption
+@onready var _skin_opt: OptionButton = $Center/Panel/VBox/DevGrid/SkinOption
+@onready var _arena_style_opt: OptionButton = $Center/Panel/VBox/DevGrid/ArenaStyleOption
 @onready var _dmg_num_check: CheckButton = $Center/Panel/VBox/DevGrid/DmgNumCheck
 @onready var _debug_cone_check: CheckButton = $Center/Panel/VBox/DevGrid/DebugConeCheck
 @onready var _resume_btn: Button = $Center/Panel/VBox/Buttons/ResumeButton
@@ -41,6 +43,17 @@ func _ready() -> void:
 	_ult_opt.clear()
 	_ult_opt.add_item("Liquid Wave Ult Icon", GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR)
 	_ult_opt.add_item("Clean Minimal Ult Icon", GameConfig.UltMeterStyle.CIRCULAR_RIFT_CORE)
+
+	_skin_opt.clear()
+	_skin_opt.add_item("Cyber-Ninja (Vector + Scarf)", GameConfig.PlayerSkin.CYBER_NINJA)
+	_skin_opt.add_item("Spectral Hologram (Shader)", GameConfig.PlayerSkin.SPECTRAL_HOLOGRAM)
+	_skin_opt.add_item("Void Ronin (Noise Cloak)", GameConfig.PlayerSkin.VOID_RONIN)
+	_skin_opt.add_item("Neon Wireframe (Additive Rig)", GameConfig.PlayerSkin.NEON_WIREFRAME)
+
+	_arena_style_opt.clear()
+	_arena_style_opt.add_item("Auto (Obsidian -> Void)", GameConfig.ArenaVisualStyle.AUTO_BY_AREA)
+	_arena_style_opt.add_item("Style A: Cyber-Obsidian", GameConfig.ArenaVisualStyle.STYLE_A_CYBER_OBSIDIAN)
+	_arena_style_opt.add_item("Style B: Reactive Void", GameConfig.ArenaVisualStyle.STYLE_B_REACTIVE_VOID)
 
 	sync_from_state()
 
@@ -96,6 +109,8 @@ func sync_from_state() -> void:
 
 	_layout_opt.select(clampi(GameEvents.hud_layout_preset, 0, 2))
 	_ult_opt.select(clampi(GameEvents.ult_meter_style, 0, 1))
+	_skin_opt.select(clampi(GameEvents.player_skin, 0, 3))
+	_arena_style_opt.select(clampi(GameEvents.arena_visual_style, 0, 2))
 	_dmg_num_check.set_pressed_no_signal(GameEvents.show_damage_numbers)
 	_debug_cone_check.set_pressed_no_signal(GameEvents.show_debug_cones)
 
@@ -117,6 +132,8 @@ func _on_dev_option_changed(_val: Variant = null) -> void:
 	GameEvents.apply_settings({
 		"hud_layout_preset": _layout_opt.get_selected_id(),
 		"ult_meter_style": _ult_opt.get_selected_id(),
+		"player_skin": _skin_opt.get_selected_id(),
+		"arena_visual_style": _arena_style_opt.get_selected_id(),
 		"show_damage_numbers": _dmg_num_check.button_pressed,
 		"show_debug_cones": _debug_cone_check.button_pressed,
 		"screen_shake_enabled": _shake_check.button_pressed,

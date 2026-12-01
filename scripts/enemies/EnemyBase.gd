@@ -152,9 +152,20 @@ func _die() -> void:
 		return
 	_is_dead = true
 	telegraph_data.clear()
+	remove_from_group("enemies")
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector2.ZERO
+	knockback_vel = Vector2.ZERO
+	var cs := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs != null:
+		cs.set_deferred("disabled", true)
 	if mark_system != null:
 		mark_system.clear_target(self)
 	died.emit(self, global_position)
 	GameEvents.enemy_killed.emit(self, global_position)
 	GameEvents.emit_vfx("hit", global_position, {"kind": "enemy_hit"})
-	queue_free()
+	if _visuals != null and _visuals.has_method("play_death_dissolve"):
+		_visuals.play_death_dissolve(queue_free)
+	else:
+		queue_free()

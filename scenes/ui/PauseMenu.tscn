@@ -146,7 +146,25 @@ size_flags_horizontal = 3
 text = "Ult Meter Style"
 
 [node name="UltStyleOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+
+[node name="SkinLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Character Skin"
+
+[node name="SkinOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+
+[node name="ArenaStyleLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Arena Visual Style"
+
+[node name="ArenaStyleOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 
 [node name="DmgNumLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
@@ -192,6 +210,8 @@ text = "Main Menu"
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/TutorialCheck" to="." method="_on_dev_option_changed"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/LayoutOption" to="." method="_on_dev_option_changed"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/UltStyleOption" to="." method="_on_dev_option_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/DevGrid/SkinOption" to="." method="_on_dev_option_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/DevGrid/ArenaStyleOption" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DmgNumCheck" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DebugConeCheck" to="." method="_on_dev_option_changed"]
 [connection signal="pressed" from="Center/Panel/VBox/Buttons/ResumeButton" to="." method="_on_resume_pressed"]
