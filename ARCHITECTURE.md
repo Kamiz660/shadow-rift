@@ -12,7 +12,7 @@ godot-game/
     entities/                # Player (+ PlayerVisuals), Projectile, RiftDaggerProjectile, HealPickup
     enemies/                 # EnemyBase + inherited MeleeHunter (Stalker), VoidCleaver (Cleaver), RangedShooter (Archer), HeavyGuardian (Juggernaut / Boss Malakor)
     effects/                 # TeleportEffect, RiftSpinEffect, DashEffect, HitEffect, BackstabCritEffect, BladeStormEffect
-    ui/                      # HUD, MainMenu (+ ArcadeTitleLogo + MenuShowcase), PauseMenu (Settings + SFX + Skin/Style switcher), TutorialOverlay, TransitionOverlay, UpgradeScreen, GameOverScreen, VictoryScreen (+ ResultsViewBuilder)
+    ui/                      # HUD, MainMenu (+ ArcadeTitleLogo + MenuSkullLogo + CyberGlitchButton + PixelGlitchFX + MenuShowcase), PauseMenu (Settings + SFX + Skin/Style switcher), TutorialOverlay, TransitionOverlay, UpgradeScreen, GameOverScreen, VictoryScreen (+ ResultsViewBuilder)
   scripts/
     main.gd
     arena/                   # Arena (physics/camera), ArenaEnvironment (Style A/B procedural renderer), ReticleOverlay

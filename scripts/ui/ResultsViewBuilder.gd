@@ -174,21 +174,72 @@ static func _make_stat_card(
 	return panel
 
 
+static func draw_cyber_skull(
+	canvas: CanvasItem,
+	c: Vector2,
+	skull_scale: float,
+	palette: Dictionary,
+	lit: bool = true,
+	glitching: bool = false,
+	is_highest: bool = false
+) -> void:
+	var s := maxf(0.25, skull_scale)
+	var fill: Color = palette.get("fill", Color("#061830")) if lit else Color("#0b0f1c")
+	var rim: Color = palette.get("accent", Color("#00e5ff")) if lit else Color("#334155")
+	var eye_col: Color = palette.get("eye", Color("#a5f3fc")) if lit else Color("#1e293b")
+	var shadow_col: Color = palette.get("shadow", Color("#040b1e"))
+
+	if lit and is_highest:
+		canvas.draw_colored_polygon(_scaled_skull_cranium(c + Vector2(3.0, 3.0) * s, s), shadow_col)
+		_draw_scaled_skull_outline(canvas, c + Vector2(-1.8, 1.0) * s, s, Color(1.0, 0.16, 0.44, 0.60), 1.4 * s)
+		_draw_scaled_skull_outline(canvas, c + Vector2(2.0, 2.0) * s, s, Color(0.0, 0.88, 1.0, 0.85), 1.4 * s)
+	if glitching:
+		_draw_scaled_skull_outline(canvas, c + Vector2(-2.2, 0.0) * s, s, Color(0.0, 0.90, 1.0, 0.88), 1.4 * s)
+		_draw_scaled_skull_outline(canvas, c + Vector2(2.2, 0.0) * s, s, Color(1.0, 0.16, 0.44, 0.82), 1.4 * s)
+
+	var cranium := _scaled_skull_cranium(c, s)
+	canvas.draw_colored_polygon(cranium, fill)
+	var outline_w := (2.2 if (lit and is_highest) else (2.0 if lit else 1.3)) * minf(s, 1.65)
+	canvas.draw_polyline(cranium + PackedVector2Array([cranium[0]]), rim, outline_w)
+
+	canvas.draw_colored_polygon(PackedVector2Array([
+		c + Vector2(-7.0, -4.0) * s, c + Vector2(-2.0, -2.0) * s, c + Vector2(-6.0, 1.0) * s
+	]), eye_col)
+	canvas.draw_colored_polygon(PackedVector2Array([
+		c + Vector2(7.0, -4.0) * s, c + Vector2(2.0, -2.0) * s, c + Vector2(6.0, 1.0) * s
+	]), eye_col)
+	for tx in [-3.0, 0.0, 3.0]:
+		canvas.draw_line(c + Vector2(tx, 7.5) * s, c + Vector2(tx, 11.5) * s, rim, 1.3 * minf(s, 1.65))
+
+
+static func _scaled_skull_cranium(c: Vector2, s: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		c + Vector2(-11.0, -4.0) * s,
+		c + Vector2(-8.0, -13.0) * s,
+		c + Vector2(8.0, -13.0) * s,
+		c + Vector2(11.0, -4.0) * s,
+		c + Vector2(8.0, 5.0) * s,
+		c + Vector2(6.0, 12.0) * s,
+		c + Vector2(-6.0, 12.0) * s,
+		c + Vector2(-8.0, 5.0) * s,
+	])
+
+
+static func _draw_scaled_skull_outline(canvas: CanvasItem, c: Vector2, s: float, col: Color, width: float = 1.4) -> void:
+	var poly := _scaled_skull_cranium(c, s)
+	poly.append(poly[0])
+	canvas.draw_polyline(poly, col, width)
+
+
 class _CyberSkullStrip extends Control:
 	var _skulls: int = 1
-	var _accent: Color = Color("#00e5ff")
-	var _fill: Color = Color("#061830")
-	var _eye: Color = Color("#a5f3fc")
-	var _shadow: Color = Color("#040b1e")
+	var _palette: Dictionary = {}
 	var _is_highest: bool = false
 	var _time: float = 0.0
 
 	func _init(skulls: int, palette: Dictionary) -> void:
 		_skulls = clampi(skulls, 1, 5)
-		_accent = palette.get("accent", Color("#00e5ff"))
-		_fill = palette.get("fill", Color("#061830"))
-		_eye = palette.get("eye", Color("#a5f3fc"))
-		_shadow = palette.get("shadow", Color("#040b1e"))
+		_palette = palette
 		_is_highest = bool(palette.get("is_highest", false))
 
 	func _process(delta: float) -> void:
@@ -206,47 +257,4 @@ class _CyberSkullStrip extends Control:
 			if lit and sin(_time * 13.0 + float(i) * 2.3) > 0.92:
 				glitch_x = 2.4 * sin(_time * 47.0)
 			var pos := Vector2(start_x + float(i) * spacing + glitch_x, cy)
-			_draw_cyber_skull(pos, lit, glitch_x != 0.0)
-
-	func _draw_cyber_skull(c: Vector2, lit: bool, glitching: bool) -> void:
-		var fill := _fill if lit else Color("#0b0f1c")
-		var rim := _accent if lit else Color("#334155")
-		if lit and _is_highest:
-			draw_colored_polygon(_skull_cranium_poly(c + Vector2(3.0, 3.0)), _shadow)
-			_draw_skull_outline(c + Vector2(-1.8, 1.0), Color(1.0, 0.16, 0.44, 0.56))
-			_draw_skull_outline(c + Vector2(2.0, 2.0), Color(0.0, 0.88, 1.0, 0.82))
-		if glitching:
-			# Chromatic split shadow layer on cyber-glitch frame
-			_draw_skull_outline(c + Vector2(-2.2, 0.0), Color(0.0, 0.90, 1.0, 0.88))
-			_draw_skull_outline(c + Vector2(2.2, 0.0), Color(1.0, 0.16, 0.44, 0.82))
-
-		var cranium := _skull_cranium_poly(c)
-		draw_colored_polygon(cranium, fill)
-		draw_polyline(cranium + PackedVector2Array([cranium[0]]), rim, 2.2 if (lit and _is_highest) else (2.0 if lit else 1.3))
-
-		var eye_col := _eye if lit else Color("#1e293b")
-		draw_colored_polygon(PackedVector2Array([
-			c + Vector2(-7.0, -4.0), c + Vector2(-2.0, -2.0), c + Vector2(-6.0, 1.0)
-		]), eye_col)
-		draw_colored_polygon(PackedVector2Array([
-			c + Vector2(7.0, -4.0), c + Vector2(2.0, -2.0), c + Vector2(6.0, 1.0)
-		]), eye_col)
-		for tx in [-3.0, 0.0, 3.0]:
-			draw_line(c + Vector2(tx, 7.5), c + Vector2(tx, 11.5), rim, 1.3)
-
-	func _skull_cranium_poly(c: Vector2) -> PackedVector2Array:
-		return PackedVector2Array([
-			c + Vector2(-11.0, -4.0),
-			c + Vector2(-8.0, -13.0),
-			c + Vector2(8.0, -13.0),
-			c + Vector2(11.0, -4.0),
-			c + Vector2(8.0, 5.0),
-			c + Vector2(6.0, 12.0),
-			c + Vector2(-6.0, 12.0),
-			c + Vector2(-8.0, 5.0),
-		])
-
-	func _draw_skull_outline(c: Vector2, col: Color) -> void:
-		var poly := _skull_cranium_poly(c)
-		poly.append(poly[0])
-		draw_polyline(poly, col, 1.4)
+			ResultsViewBuilder.draw_cyber_skull(self, pos, 1.0, _palette, lit, glitch_x != 0.0, _is_highest)

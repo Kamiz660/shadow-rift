@@ -145,11 +145,14 @@ func _retry_from_pause() -> void:
 
 
 func _open_menu_settings() -> void:
+	_main_menu.set_settings_open(true)
 	_pause_menu.open_animated(true)
 
 
 func _close_menu_settings() -> void:
-	_pause_menu.close_animated(Callable())
+	_pause_menu.close_animated(func() -> void:
+		_main_menu.set_settings_open(false)
+	)
 
 
 func _open_pause() -> void:

@@ -26,6 +26,7 @@ var _center_glow: Sprite2D = null
 var _ambient_motes: GPUParticles2D = null
 var _mote_mat: ParticleProcessMaterial = null
 var _active_style: int = GameConfig.ArenaVisualStyle.STYLE_A_CYBER_OBSIDIAN
+var _theme_tween: Tween = null
 
 
 func _ready() -> void:
@@ -35,6 +36,8 @@ func _ready() -> void:
 	_build_layers()
 	if not GameEvents.area_started.is_connected(_on_area_started):
 		GameEvents.area_started.connect(_on_area_started)
+	if not GameEvents.menu_theme_preview_requested.is_connected(_on_menu_theme_preview_requested):
+		GameEvents.menu_theme_preview_requested.connect(_on_menu_theme_preview_requested)
 	if not GameEvents.dev_settings_changed.is_connected(_on_dev_settings_changed):
 		GameEvents.dev_settings_changed.connect(_on_dev_settings_changed)
 	if not GameEvents.vfx_requested.is_connected(_on_vfx_requested):
@@ -170,11 +173,48 @@ func _process(delta: float) -> void:
 
 
 func _on_area_started(area_index: int, theme: Dictionary) -> void:
+	if _theme_tween != null and _theme_tween.is_valid():
+		_theme_tween.kill()
 	_area_index = area_index
-	_theme = theme
+	_theme = theme.duplicate()
 	_pulse_strength = 0.85
 	_trigger_ripple(GameConfig.ARENA_RECT.position + GameConfig.ARENA_RECT.size * 0.5, 0.8)
 	_apply_theme_and_style()
+
+
+func _on_menu_theme_preview_requested(area_index: int) -> void:
+	var target_idx := clampi(area_index, 1, GameConfig.TOTAL_AREAS)
+	var target_theme: Dictionary = GameConfig.get_area_theme(target_idx)
+	_area_index = target_idx
+	_pulse_strength = 0.55
+	_trigger_ripple(GameConfig.ARENA_RECT.position + GameConfig.ARENA_RECT.size * 0.5, 0.52)
+
+	var from_floor: Color = _theme.get("floor", Color("#0b0d14"))
+	var from_grid: Color = _theme.get("grid", Color("#192033"))
+	var from_border: Color = _theme.get("border", Color("#38bdf8"))
+	var from_accent: Color = _theme.get("accent", Color("#22d3ee"))
+
+	var to_floor: Color = target_theme.get("floor", from_floor)
+	var to_grid: Color = target_theme.get("grid", from_grid)
+	var to_border: Color = target_theme.get("border", from_border)
+	var to_accent: Color = target_theme.get("accent", from_accent)
+
+	if _theme_tween != null and _theme_tween.is_valid():
+		_theme_tween.kill()
+	_apply_theme_and_style()
+
+	_theme_tween = create_tween()
+	_theme_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_theme_tween.tween_method(func(t: float) -> void:
+		_theme = {
+			"name": str(target_theme.get("name", "")),
+			"floor": from_floor.lerp(to_floor, t),
+			"grid": from_grid.lerp(to_grid, t),
+			"border": from_border.lerp(to_border, t),
+			"accent": from_accent.lerp(to_accent, t),
+		}
+		_apply_theme_and_style()
+	, 0.0, 1.0, 1.65)
 
 
 func _on_dev_settings_changed() -> void:

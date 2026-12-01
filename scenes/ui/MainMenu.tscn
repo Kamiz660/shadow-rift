@@ -1,12 +1,14 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_mm"]
 [ext_resource type="PackedScene" path="res://scenes/ui/MenuShowcase.tscn" id="2_show"]
 [ext_resource type="Script" path="res://scripts/ui/ArcadeTitleLogo.gd" id="3_logo"]
+[ext_resource type="Script" path="res://scripts/ui/MenuSkullLogo.gd" id="4_skull"]
+[ext_resource type="Script" path="res://scripts/ui/CyberGlitchButton.gd" id="5_btn"]
 
 [sub_resource type="Gradient" id="Gradient_menu"]
 offsets = PackedFloat32Array(0, 0.45, 1)
-colors = PackedColorArray(0.016, 0.027, 0.075, 0.98, 0.018, 0.032, 0.086, 0.82, 0.014, 0.024, 0.062, 0.28)
+colors = PackedColorArray(0.016, 0.027, 0.075, 0.96, 0.018, 0.032, 0.086, 0.78, 0.014, 0.024, 0.062, 0.22)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_menu"]
 gradient = SubResource("Gradient_menu")
@@ -23,70 +25,84 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 texture = SubResource("GradientTexture2D_menu")
 
 [node name="ShowcaseViewportContainer" type="SubViewportContainer" parent="."]
-offset_left = 480.0
-offset_top = 24.0
-offset_right = 1260.0
-offset_bottom = 604.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 stretch = true
 
 [node name="ShowcaseViewport" type="SubViewport" parent="ShowcaseViewportContainer"]
 transparent_bg = true
 handle_input_locally = false
-size = Vector2i(780, 580)
+size = Vector2i(1280, 720)
 render_target_update_mode = 4
 
 [node name="MenuShowcase" parent="ShowcaseViewportContainer/ShowcaseViewport" instance=ExtResource("2_show")]
 
 [node name="LeftColumn" type="VBoxContainer" parent="."]
 offset_left = 68.0
-offset_top = 92.0
+offset_top = 74.0
 offset_right = 680.0
-offset_bottom = 640.0
+offset_bottom = 520.0
+mouse_filter = 2
 theme_override_constants/separation = 16
 
 [node name="TitleLogo" type="Control" parent="LeftColumn"]
-custom_minimum_size = Vector2(598, 98)
+custom_minimum_size = Vector2(616, 80)
 layout_mode = 2
 size_flags_horizontal = 0
 mouse_filter = 2
 script = ExtResource("3_logo")
 
-[node name="UltCarryLabel" type="Label" parent="LeftColumn"]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.75, 0.34, 1)
-theme_override_font_sizes/font_size = 12
-text = "CARRIED ULT CHARGE  •  0% READY"
-
 [node name="Spacer" type="Control" parent="LeftColumn"]
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
+mouse_filter = 2
 
 [node name="Buttons" type="VBoxContainer" parent="LeftColumn"]
 custom_minimum_size = Vector2(280, 0)
 layout_mode = 2
 size_flags_horizontal = 0
-theme_override_constants/separation = 10
+mouse_filter = 2
+theme_override_constants/separation = 18
 
 [node name="ContinueButton" type="Button" parent="LeftColumn/Buttons"]
 layout_mode = 2
 text = "Continue"
+script = ExtResource("5_btn")
 
 [node name="NewRunButton" type="Button" parent="LeftColumn/Buttons"]
 layout_mode = 2
 text = "New Run"
+script = ExtResource("5_btn")
 
 [node name="SettingsButton" type="Button" parent="LeftColumn/Buttons"]
 layout_mode = 2
 text = "Settings"
+script = ExtResource("5_btn")
 
 [node name="QuitButton" type="Button" parent="LeftColumn/Buttons"]
 layout_mode = 2
 text = "Quit"
+script = ExtResource("5_btn")
+
+[node name="SkullLogo" type="Control" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = -156.0
+offset_right = 168.0
+offset_bottom = -60.0
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("4_skull")
 
 [node name="ControlsCard" type="PanelContainer" parent="."]
 anchors_preset = 3
@@ -95,7 +111,7 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -430.0
-offset_top = -148.0
+offset_top = -124.0
 offset_right = -28.0
 offset_bottom = -24.0
 grow_horizontal = 0
@@ -103,6 +119,7 @@ grow_vertical = 0
 
 [node name="VBox" type="VBoxContainer" parent="ControlsCard"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 6
 
 [node name="Header" type="Label" parent="ControlsCard/VBox"]
@@ -113,6 +130,7 @@ text = "CONTROLS & SKILLS"
 
 [node name="ControlsGrid" type="GridContainer" parent="ControlsCard/VBox"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 4
 columns = 4

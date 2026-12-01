@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2] - 2026-12-02
+
+### Changed & Added (Interactive Main Menu & Two-Layer Cyber Glitch)
+- **Clean Italic Title + Divider (`ArcadeTitleLogo.gd`, `PixelGlitchFX.gd`):** Removed both subtitles under `SHADOW RIFT`, added a clean thin divider line beneath the wordmark, applied a `~9°` forward italic slant (`italic_tan = 0.16`), and added an irregular timed (`~2.8s–4.3s`) two-layer digital glitch effect (horizontal pixel-slice displacement + independent scattered rectangular dash fragmentation).
+- **Spaced Hover-Glitch Menu Stack & Skull Emblem (`MainMenu.tscn/.gd`, `CyberGlitchButton.gd`, `MenuSkullLogo.gd`, `ResultsViewBuilder.gd`):** Increased title-to-button and button-to-button spacing (`18px`), added two-layer hover glitch bursts on buttons via `CyberGlitchButton`, added a single Cyber-Blue two-layer glitch skull crest in the empty bottom-left corner reusing `ResultsViewBuilder.draw_cyber_skull()`, and removed `ESC` from `CONTROLS & SKILLS`.
+- **Interactive Menu Shooting, Pulsing Sigils & 7s Map Cycling (`MenuShowcase.gd`, `ArenaEnvironment.gd`, `GameEvents.gd`):** Expanded `MenuShowcase` to full-screen behind UI cards so clicking/holding LMB in open menu space fires cursor-aimed cyan daggers with `attack_throw` SFX and pixel border sparks, added hybrid sigil pulsing (breathing rings + double-heartbeat flares + sonar waves + shot kicks), and added smooth 7-second cycling across all 5 in-game map themes on the Main Menu.
+
 ## [0.7.1] - 2026-12-02
 
 ### Changed

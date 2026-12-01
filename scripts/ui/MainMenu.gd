@@ -2,9 +2,11 @@ class_name MainMenu
 extends CanvasLayer
 
 ## Asymmetric Cyber-Ninja Main Menu:
-## Crisp Krillion-inspired arcade title focal point + Continue/New Run/Settings/Quit,
-## right-hand living Cyber-Ninja showcase (cursor-tracking + subtle cyber-glitch on click),
-## and compact always-visible bottom-right Controls & Skills card.
+## - Krillion-inspired italic arcade title with two-layer timed glitch + clean divider
+## - Wide-spaced CyberGlitchButton stack (hover slice + scattered pixel dash bursts)
+## - Bottom-left Cyber-Blue glitch skull emblem
+## - Full-background interactive shooting from the right-hand Cyber-Ninja showcase
+## - Smooth 7-second cycling across all 5 in-game Arena map themes
 
 signal continue_requested()
 signal new_run_requested()
@@ -12,15 +14,22 @@ signal settings_requested()
 signal quit_requested()
 
 const CYBER_GLITCH_SHADER := preload("res://assets/shaders/cyber_glitch.gdshader")
+const MAP_CYCLE_INTERVAL_SEC := 7.0
 
 var _time: float = 0.0
 var _glitch_burst: float = 0.0
 var _showcase_mat: ShaderMaterial = null
 var _has_played: bool = false
 var _launching: bool = false
+var _settings_open: bool = false
 
+var _map_cycle_timer: float = 0.0
+var _preview_area: int = 1
+
+@onready var _title_logo: ArcadeTitleLogo = $LeftColumn/TitleLogo
+@onready var _skull_logo: MenuSkullLogo = $SkullLogo
 @onready var _showcase_vp_container: SubViewportContainer = $ShowcaseViewportContainer
-@onready var _ult_note: Label = $LeftColumn/UltCarryLabel
+@onready var _menu_showcase: MenuShowcase = $ShowcaseViewportContainer/ShowcaseViewport/MenuShowcase
 @onready var _continue_btn: Button = $LeftColumn/Buttons/ContinueButton
 @onready var _new_run_btn: Button = $LeftColumn/Buttons/NewRunButton
 @onready var _settings_btn: Button = $LeftColumn/Buttons/SettingsButton
@@ -34,6 +43,7 @@ func _ready() -> void:
 	_showcase_mat.shader = CYBER_GLITCH_SHADER
 	_showcase_vp_container.material = _showcase_mat
 
+	_controls_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_controls_card.add_theme_stylebox_override(
 		"panel",
 		UITheme.make_panel_style(Color("#1e3a5f"), 16.0, 12.0, 10, 1)
@@ -56,10 +66,43 @@ func _process(delta: float) -> void:
 		_showcase_mat.set_shader_parameter("time_sec", _time)
 		_showcase_mat.set_shader_parameter("glitch_amount", _glitch_burst)
 
+	if _menu_showcase != null and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_menu_showcase.set_firing_held(false)
 
-func refresh_state(saved_ult: float, has_played: bool) -> void:
+	if not _settings_open and not _launching:
+		_map_cycle_timer += delta
+		if _map_cycle_timer >= MAP_CYCLE_INTERVAL_SEC:
+			_map_cycle_timer = 0.0
+			_preview_area = (_preview_area % GameConfig.TOTAL_AREAS) + 1
+			GameEvents.menu_theme_preview_requested.emit(_preview_area)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or _settings_open or _launching or _menu_showcase == null:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_menu_showcase.set_firing_held(mb.pressed, mb.position)
+			get_viewport().set_input_as_handled()
+
+
+func set_settings_open(open: bool) -> void:
+	_settings_open = open
+	if open and _menu_showcase != null:
+		_menu_showcase.set_firing_held(false)
+
+
+func refresh_state(_saved_ult: float, has_played: bool) -> void:
 	_launching = false
+	_settings_open = false
 	_has_played = has_played
+	_map_cycle_timer = 0.0
+	_preview_area = 1
+	GameEvents.menu_theme_preview_requested.emit(1)
+	if _menu_showcase != null:
+		_menu_showcase.set_firing_held(false)
+
 	_continue_btn.disabled = not has_played
 	if has_played:
 		_continue_btn.text = "Continue"
@@ -72,13 +115,6 @@ func refresh_state(saved_ult: float, has_played: bool) -> void:
 
 	_style_menu_button(_settings_btn, "secondary")
 	_style_menu_button(_quit_btn, "ghost")
-
-	if _ult_note != null:
-		if saved_ult > 0.5:
-			_ult_note.text = "CARRIED ULT CHARGE  •  %d%% READY" % roundi(saved_ult)
-			_ult_note.visible = true
-		else:
-			_ult_note.visible = false
 
 
 func _style_menu_button(btn: Button, variant: String) -> void:
@@ -142,7 +178,6 @@ func _populate_controls() -> void:
 		["E", "Hunter Dagger (x2)"],
 		["SPC", "Shadow Dash (Reset)"],
 		["R", "Blade Storm Ult"],
-		["ESC", "Settings & Dev UI"],
 	]
 	for pair in items:
 		var k := Label.new()
@@ -163,13 +198,19 @@ func _populate_controls() -> void:
 
 func _trigger_cyber_glitch(amount: float = 0.85) -> void:
 	_glitch_burst = maxf(_glitch_burst, amount)
+	if _title_logo != null:
+		_title_logo.trigger_glitch(0.22)
+	if _skull_logo != null:
+		_skull_logo.trigger_glitch(0.22)
 
 
 func _on_button_hovered(btn: Button) -> void:
+	if _menu_showcase != null:
+		_menu_showcase.set_firing_held(false)
 	if btn.disabled:
 		return
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(btn, "position:x", 8.0, 0.1)
+	tw.tween_property(btn, "position:x", 10.0, 0.1)
 
 
 func _on_button_unhovered(btn: Button) -> void:
@@ -181,6 +222,8 @@ func _on_continue_pressed() -> void:
 	if not _has_played or _launching:
 		return
 	_launching = true
+	if _menu_showcase != null:
+		_menu_showcase.set_firing_held(false)
 	_trigger_cyber_glitch(0.95)
 	GameEvents.emit_sfx("ui_click")
 	var t := get_tree().create_timer(0.14)
@@ -191,6 +234,8 @@ func _on_new_run_pressed() -> void:
 	if _launching:
 		return
 	_launching = true
+	if _menu_showcase != null:
+		_menu_showcase.set_firing_held(false)
 	_trigger_cyber_glitch(0.95)
 	GameEvents.emit_sfx("ui_click")
 	var t := get_tree().create_timer(0.14)

@@ -215,7 +215,20 @@ func test_run_metrics_accuracy_peak_dps_and_threat_skulls() -> void:
 	track(logo)
 	logo._ready()
 	var bounds := logo.get_title_bounds()
-	assert_true(bounds.x >= 500.0 and bounds.y >= 80.0, "Krillion-inspired ArcadeTitleLogo must compute wide heavy display bounds")
+	assert_true(bounds.x >= 500.0 and bounds.y >= 60.0 and logo.italic_tan > 0.1, "Italic Krillion-inspired ArcadeTitleLogo must compute wide display bounds")
+
+	var skull_logo := MenuSkullLogo.new()
+	track(skull_logo)
+	skull_logo._ready()
+	skull_logo.trigger_glitch(0.22)
+	assert_true(skull_logo._glitch.is_glitching(), "Bottom-left MenuSkullLogo must trigger two-layer glitch cleanly")
+
+	var btn := CyberGlitchButton.new()
+	track(btn)
+	btn.size = Vector2(280, 44)
+	btn._ready()
+	btn._on_hover_trigger()
+	assert_true(btn._glitch.is_glitching(), "CyberGlitchButton hover must trigger pixel-slice & dash burst")
 
 
 func test_pause_process_mode_hierarchy() -> void:
