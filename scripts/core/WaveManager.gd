@@ -7,24 +7,24 @@ signal area_cleared(area_index: int)
 
 const AREA_WAVES := {
 	1: [
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}],
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}],
 	],
 	2: [
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}],
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
 	],
 	3: [
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}],
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
 	],
 	4: [
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}, {"archetype": "heavy_guardian"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}, {"archetype": "heavy_guardian"}],
 	],
 	5: [
-		[{"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
-		[{"archetype": "heavy_guardian", "is_boss": true}, {"archetype": "melee_hunter"}, {"archetype": "melee_hunter"}, {"archetype": "ranged_shooter"}, {"archetype": "ranged_shooter"}],
+		[{"archetype": "melee_hunter"}, {"archetype": "void_cleaver"}, {"archetype": "void_cleaver"}, {"archetype": "ranged_shooter"}, {"archetype": "heavy_guardian"}],
+		[{"archetype": "heavy_guardian", "is_boss": true}],
 	],
 }
 
@@ -50,7 +50,7 @@ func start_area(area_index: int, initial_delay: float = 0.0) -> void:
 	GameEvents.area_started.emit(current_area, GameConfig.get_area_theme(current_area))
 	if initial_delay > 0.05:
 		GameEvents.wave_started.emit(current_area, 0, total_waves)
-		var timer := get_tree().create_timer(initial_delay)
+		var timer := get_tree().create_timer(initial_delay, false)
 		timer.timeout.connect(_spawn_next_wave)
 	else:
 		_spawn_next_wave()
@@ -84,5 +84,5 @@ func _spawn_next_wave() -> void:
 func _on_all_enemies_cleared() -> void:
 	if not _running:
 		return
-	var timer := get_tree().create_timer(0.55)
+	var timer := get_tree().create_timer(0.55, false)
 	timer.timeout.connect(_spawn_next_wave)

@@ -55,19 +55,19 @@ func tick_ai(delta: float) -> void:
 				state = State.TELEGRAPH
 				_state_timer = bal.ranged_shooter_telegraph_duration
 				_aim_dir = to_player
-				GameEvents.emit_sfx("enemy_telegraph", 0.08)
+				GameEvents.emit_sfx("enemy_telegraph_ranged", 0.06)
 
 		State.TELEGRAPH:
-			_enemy.turn_toward(to_player, delta, 0.28)
+			_enemy.turn_toward(to_player, delta, 0.18)
 			_aim_dir = _enemy.facing_dir
-			_enemy.velocity = _enemy.knockback_vel * 0.4
+			_enemy.velocity = _enemy.knockback_vel * 0.3
 			_state_timer -= delta
 			var progress := 1.0 - clampf(_state_timer / maxf(0.01, bal.ranged_shooter_telegraph_duration), 0.0, 1.0)
 			_enemy.telegraph_data = {
 				"type": "line",
 				"dir": _aim_dir,
-				"length": 540.0,
-				"width": 10.0,
+				"length": 620.0,
+				"width": 14.0,
 				"progress": progress,
 			}
 			if _state_timer <= 0.0:

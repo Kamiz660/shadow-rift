@@ -52,10 +52,13 @@ func setup(enemy: EnemyBase) -> void:
 			"ranged_shooter":
 				_thruster_glow.modulate = Color(0.96, 0.45, 0.72, 0.26)
 				_thruster_glow.scale = Vector2(0.76, 0.76)
+			"void_cleaver":
+				_thruster_glow.modulate = Color(0.96, 0.25, 0.37, 0.28)
+				_thruster_glow.scale = Vector2(0.92, 0.92)
 			"heavy_guardian":
-				var g_col := Color(0.98, 0.75, 0.14, 0.32) if _enemy.is_boss else Color(0.98, 0.45, 0.12, 0.25)
+				var g_col := Color(0.98, 0.75, 0.14, 0.36) if _enemy.is_boss else Color(0.98, 0.45, 0.12, 0.25)
 				_thruster_glow.modulate = g_col
-				var s := 1.25 if _enemy.is_boss else 0.98
+				var s := 1.45 if _enemy.is_boss else 0.98
 				_thruster_glow.scale = Vector2(s, s)
 
 
@@ -142,6 +145,28 @@ func _draw_telegraph() -> void:
 		draw_colored_polygon(rect_pts, Color(0.96, 0.14, 0.25, 0.16 + 0.18 * p))
 		draw_line(Vector2.ZERO, dir * (length * p), Color(1.0, 0.35, 0.45, 0.95), 2.8)
 		draw_polyline(rect_pts + PackedVector2Array([rect_pts[0]]), Color(1.0, 0.25, 0.35, 0.75), 1.7)
+	elif t_type == "arc":
+		var dir: Vector2 = (td.get("dir", Vector2.RIGHT) as Vector2).normalized()
+		var r := float(td.get("radius", 165.0))
+		var half_rad := deg_to_rad(float(td.get("angle_deg", 128.0))) * 0.5
+		var base_ang := dir.angle()
+		var segs := 24
+		var sector := PackedVector2Array([Vector2.ZERO])
+		var inner_sector := PackedVector2Array([Vector2.ZERO])
+		for i in range(segs + 1):
+			var a := base_ang - half_rad + (2.0 * half_rad) * (float(i) / float(segs))
+			var pt := Vector2.RIGHT.rotated(a)
+			sector.append(pt * r)
+			inner_sector.append(pt * (r * p))
+		draw_colored_polygon(sector, Color(0.96, 0.14, 0.25, 0.14))
+		draw_colored_polygon(inner_sector, Color(0.96, 0.18, 0.28, 0.24))
+		draw_polyline(sector + PackedVector2Array([Vector2.ZERO]), Color(1.0, 0.25, 0.38, 0.85), 2.0)
+		draw_arc(Vector2.ZERO, r * p, base_ang - half_rad, base_ang + half_rad, segs, Color(1.0, 0.60, 0.65, 0.82), 2.2)
+	elif t_type == "summon":
+		var r := float(td.get("radius", 92.0))
+		draw_circle(Vector2.ZERO, r, Color(0.66, 0.25, 0.96, 0.14))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(0.75, 0.45, 1.0, 0.85), 2.4)
+		draw_arc(Vector2.ZERO, r * p, _pulse_time * 3.0, _pulse_time * 3.0 + PI * 1.4, 24, Color(0.98, 0.75, 0.14, 0.9), 2.6)
 
 
 func _draw_debug_backstab_cone() -> void:
@@ -226,8 +251,10 @@ class _EnemyBodyCanvas extends Node2D:
 				_draw_melee_hunter(ang, t, windup)
 			"ranged_shooter":
 				_draw_ranged_shooter(ang, t, windup)
+			"void_cleaver":
+				_draw_void_cleaver(ang, t, windup)
 			"heavy_guardian":
-				_draw_heavy_guardian(ang, t, windup, e.is_boss)
+				_draw_heavy_guardian(ang, t, windup, e.is_boss, e.current_health <= e.max_health * 0.5)
 
 	func _draw_melee_hunter(ang: float, t: float, windup: float) -> void:
 		var breath := 1.0 + 0.04 * sin(t * 6.2)
@@ -304,11 +331,47 @@ class _EnemyBodyCanvas extends Node2D:
 		draw_line(Vector2(9.0, 0.0).rotated(ang), Vector2(18.5, 0.0).rotated(ang), Color("#f9a8d4"), 2.4)
 		draw_circle(Vector2(12.5, 0.0).rotated(ang), 3.0, Color("#fef08a"))
 
-	func _draw_heavy_guardian(ang: float, t: float, windup: float, boss: bool) -> void:
-		var sc := 1.32 if boss else 1.0
-		var fill := Color("#241521") if not boss else Color("#28131d")
-		var armor := Color("#431d25") if not boss else Color("#4a1b30")
-		var rim := Color("#fbbf24") if boss else Color("#f97316")
+	func _draw_void_cleaver(ang: float, t: float, windup: float) -> void:
+		var breath := 1.0 + 0.03 * sin(t * 4.5)
+		var fill := Color("#230c18")
+		var armor := Color("#45152b")
+		var rim := Color("#f43f5e")
+
+		# Broad armored executioner torso & angled pauldrons
+		var torso := PackedVector2Array([
+			Vector2(17.0 * breath, 0.0).rotated(ang),
+			Vector2(5.0, -16.0).rotated(ang),
+			Vector2(-15.0, -14.0).rotated(ang),
+			Vector2(-11.0, 0.0).rotated(ang),
+			Vector2(-15.0, 14.0).rotated(ang),
+			Vector2(5.0, 16.0).rotated(ang),
+		])
+		draw_colored_polygon(torso, fill)
+		draw_polyline(torso + PackedVector2Array([torso[0]]), rim, 2.2)
+
+		var crest := PackedVector2Array([
+			Vector2(10.0, 0.0).rotated(ang),
+			Vector2(-4.0, -9.0).rotated(ang),
+			Vector2(-9.0, 0.0).rotated(ang),
+			Vector2(-4.0, 9.0).rotated(ang),
+		])
+		draw_colored_polygon(crest, armor)
+
+		# Heavy curved plasma cleaver cocks back sharply on telegraph windup
+		var blade_ang := ang - 0.55 - windup * 1.15
+		var hilt := Vector2(6.0, 11.0).rotated(ang)
+		var blade_tip := hilt + Vector2(28.0, -4.0).rotated(blade_ang)
+		var blade_back := hilt + Vector2(18.0, 8.0).rotated(blade_ang)
+		var cleaver := PackedVector2Array([hilt, blade_tip, blade_back])
+		draw_colored_polygon(cleaver, Color("#fb7185"))
+		draw_polyline(cleaver + PackedVector2Array([hilt]), Color("#fff1f2"), 1.6)
+		draw_circle(Vector2(14.0, 0.0).rotated(ang), 3.3, Color("#fef08a"))
+
+	func _draw_heavy_guardian(ang: float, t: float, windup: float, boss: bool, phase2: bool = false) -> void:
+		var sc := 1.42 if boss else 1.0
+		var fill := Color("#241521") if not boss else Color("#1e0a16")
+		var armor := Color("#431d25") if not boss else Color("#4a1228")
+		var rim := (Color("#f43f5e") if phase2 else Color("#fbbf24")) if boss else Color("#f97316")
 
 		# Twin articulated shoulder shield plates
 		var pauldron_spread := 1.0 + windup * 0.25
@@ -337,12 +400,22 @@ class _EnemyBodyCanvas extends Node2D:
 		draw_circle(Vector2.ZERO, reactor_r, Color(rim.r, rim.g, rim.b, 0.25))
 		draw_arc(Vector2.ZERO, reactor_r, 0.0, TAU, 20, rim, 1.8)
 
-		# Boss Sovereign orbiting crown arcs
+		# Malakor Sovereign Crown horns & orbiting pylons
 		if boss:
-			var spin := t * 1.4
-			for i in range(3):
-				var ca := spin + float(i) * (TAU / 3.0)
-				draw_arc(Vector2.ZERO, 33.0, ca, ca + 0.85, 14, Color("#fbbf24"), 2.4)
+			for side in [-1.0, 1.0]:
+				var sf: float = float(side)
+				var horn := PackedVector2Array([
+					Vector2(6.0, sf * 14.0 * sc).rotated(ang),
+					Vector2(20.0, sf * 24.0 * sc).rotated(ang),
+					Vector2(-2.0, sf * 19.0 * sc).rotated(ang),
+				])
+				draw_colored_polygon(horn, Color("#fbbf24"))
+			var spin := t * (2.2 if phase2 else 1.4)
+			for i in range(4):
+				var ca := spin + float(i) * (TAU / 4.0)
+				draw_arc(Vector2.ZERO, 36.0, ca, ca + 0.65, 12, Color("#fbbf24"), 2.6)
+				var p_pos := Vector2.RIGHT.rotated(ca + 0.32) * 38.0
+				draw_circle(p_pos, 3.0, Color("#f43f5e") if phase2 else Color("#fde047"))
 
 		# Clear forward facing visor/nose chevron
 		draw_circle(Vector2(18.5 * sc, 0.0).rotated(ang), 3.5 * sc, Color("#fef08a"))

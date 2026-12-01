@@ -10,6 +10,8 @@ var _dash_dir: Vector2 = Vector2.RIGHT
 var _prev_pos: Vector2 = Vector2.ZERO
 var _hit_enemy_ids: Dictionary = {}
 var _reset_triggered_this_dash: bool = false
+var _empower_triggered_this_dash: bool = false
+var _reset_chain_count: int = 0
 var _on_ult_gain: Callable
 
 
@@ -34,12 +36,17 @@ func activate(aim_pos: Vector2) -> bool:
 	_prev_pos = player.global_position
 	_hit_enemy_ids.clear()
 	_reset_triggered_this_dash = false
+	_empower_triggered_this_dash = false
 
 	cooldown_system.consume(skill_id, upgrade_manager.haste_mult)
 	if player.has_method("grant_invulnerability"):
 		player.grant_invulnerability(balance.dash_iframe_duration)
 
-	GameEvents.emit_vfx("dash", player.global_position, {"dir": _dash_dir, "duration": balance.dash_duration})
+	GameEvents.emit_vfx("dash", player.global_position, {
+		"dir": _dash_dir,
+		"duration": balance.dash_duration,
+		"chain": _reset_chain_count,
+	})
 	GameEvents.emit_sfx("dash")
 	return true
 
@@ -60,6 +67,8 @@ func tick(delta: float) -> void:
 	if _dash_remaining <= 0.0:
 		is_dashing = false
 		player.velocity = Vector2.ZERO
+		if not _reset_triggered_this_dash:
+			_reset_chain_count = 0
 
 
 func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
@@ -77,6 +86,11 @@ func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
 		if _hit_enemy_ids.has(eid):
 			continue
 		_hit_enemy_ids[eid] = true
+
+		# Grant 1-hit Shadow Empowered basic-attack buff whenever dashing through ANY enemy
+		if not _empower_triggered_this_dash and player.has_method("grant_dash_empower"):
+			_empower_triggered_this_dash = true
+			player.grant_dash_empower(balance.dash_empower_duration, balance.dash_empower_multiplier)
 
 		var res := DamageSystem.resolve_dash_pass_through(
 			enemy,
@@ -96,10 +110,17 @@ func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
 		if bool(res["mark_popped"]):
 			GameEvents.emit_vfx("hit", enemy_pos, {"kind": "mark_pop"})
 			GameEvents.emit_sfx("mark_pop")
-			GameEvents.emit_shake(6.0, 0.14)
+			GameEvents.emit_shake(6.5, 0.16)
 			if not _reset_triggered_this_dash:
 				_reset_triggered_this_dash = true
+				_reset_chain_count += 1
 				GameEvents.emit_sfx("dash_reset")
+				GameEvents.dash_reset_triggered.emit()
+				GameEvents.emit_vfx("dash", enemy_pos, {
+					"dir": _dash_dir,
+					"is_reset": true,
+					"chain": _reset_chain_count,
+				})
 		elif has_echo:
 			mark_system.apply_mark(enemy, balance.mark_duration, "shadow_echo")
 			GameEvents.emit_sfx("mark_apply")
@@ -111,4 +132,5 @@ func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
 func reset_state() -> void:
 	is_dashing = false
 	_dash_remaining = 0.0
+	_reset_chain_count = 0
 	_hit_enemy_ids.clear()

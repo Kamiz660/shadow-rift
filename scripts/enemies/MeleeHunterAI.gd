@@ -45,20 +45,20 @@ func tick_ai(delta: float) -> void:
 				_state_timer = bal.melee_hunter_telegraph_duration
 				_lunge_dir = to_player
 				_enemy.facing_dir = _lunge_dir
-				GameEvents.emit_sfx("enemy_telegraph", 0.08)
+				GameEvents.emit_sfx("enemy_telegraph_melee", 0.08)
 
 		State.TELEGRAPH:
 			# Very slow turn during wind-up rewards dodging behind for Backstab
-			_enemy.turn_toward(to_player, delta, 0.15)
+			_enemy.turn_toward(to_player, delta, 0.10)
 			_lunge_dir = _enemy.facing_dir
-			_enemy.velocity = _enemy.knockback_vel * 0.4
+			_enemy.velocity = _enemy.knockback_vel * 0.3
 			_state_timer -= delta
 			var progress := 1.0 - clampf(_state_timer / maxf(0.01, bal.melee_hunter_telegraph_duration), 0.0, 1.0)
 			_enemy.telegraph_data = {
 				"type": "line",
 				"dir": _lunge_dir,
 				"length": bal.melee_hunter_lunge_speed * bal.melee_hunter_lunge_duration,
-				"width": 36.0,
+				"width": 56.0,
 				"progress": progress,
 			}
 			if _state_timer <= 0.0:
@@ -72,7 +72,7 @@ func tick_ai(delta: float) -> void:
 			_enemy.velocity = _lunge_dir * bal.melee_hunter_lunge_speed
 			if not _did_hit_player:
 				var hit_dist := _enemy.global_position.distance_to(player.global_position)
-				if hit_dist <= 34.0:
+				if hit_dist <= 40.0:
 					_did_hit_player = true
 					DamageSystem.apply_hit(player, _enemy.attack_damage, {"source": "melee_hunter", "hit_pos": player.global_position})
 			_state_timer -= delta

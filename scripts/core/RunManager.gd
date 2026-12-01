@@ -5,7 +5,7 @@ extends Node
 ## Gold economy (decline + reroll), micro-hitstop, Ult carryover, and transitions.
 
 signal show_upgrade_choices(choices: Array[UpgradeData], decline_gold: int, current_gold: int, reroll_cost: int)
-signal run_ended(victory: bool, area_reached: int, ult_charge: float, gold_earned: int)
+signal run_ended(victory: bool, area_reached: int, ult_charge: float, gold_earned: int, summary: Dictionary)
 signal area_transition_requested(area_index: int, theme: Dictionary, on_midpoint: Callable, on_finished: Callable)
 
 enum RunState { MENU, TUTORIAL, PLAYING, UPGRADING, PAUSED, GAME_OVER, VICTORY }
@@ -17,6 +17,7 @@ var current_area: int = 1
 var gold: int = 0
 var upgrade_pool: Array[UpgradeData] = []
 var upgrade_manager := UpgradeManager.new()
+var metrics := RunMetrics.new()
 
 var _arena: Arena = null
 var _ability_manager: AbilityManager = null
@@ -42,6 +43,19 @@ func setup(p_arena: Arena, p_ability_mgr: AbilityManager, p_wave_mgr: WaveManage
 		GameEvents.damage_dealt.connect(_on_damage_dealt)
 	if not GameEvents.enemy_killed.is_connected(_on_enemy_killed):
 		GameEvents.enemy_killed.connect(_on_enemy_killed)
+	if not GameEvents.player_shot_fired.is_connected(_on_shot_fired):
+		GameEvents.player_shot_fired.connect(_on_shot_fired)
+	if not GameEvents.player_shot_landed.is_connected(_on_shot_landed):
+		GameEvents.player_shot_landed.connect(_on_shot_landed)
+	if not GameEvents.dash_reset_triggered.is_connected(_on_dash_reset):
+		GameEvents.dash_reset_triggered.connect(_on_dash_reset)
+	if not GameEvents.mark_popped.is_connected(_on_mark_popped):
+		GameEvents.mark_popped.connect(_on_mark_popped)
+
+
+func _process(delta: float) -> void:
+	if state == RunState.PLAYING:
+		metrics.tick(delta)
 
 
 func start_new_run(force_skip_tutorial: bool = false, force_tutorial: bool = false) -> void:
@@ -50,6 +64,7 @@ func start_new_run(force_skip_tutorial: bool = false, force_tutorial: bool = fal
 	get_tree().paused = false
 	current_area = 1
 	gold = 0
+	metrics.reset()
 	upgrade_manager.reset()
 	_arena.clear_arena_objects()
 	GameEvents.gold_changed.emit(gold)
@@ -167,7 +182,7 @@ func _on_area_cleared(area_index: int) -> void:
 		state = RunState.VICTORY
 		_arena.player.set_controls_enabled(false)
 		GameEvents.run_state_changed.emit("VICTORY")
-		run_ended.emit(true, area_index, _ability_manager.ult_charge, gold)
+		run_ended.emit(true, area_index, _ability_manager.ult_charge, gold, metrics.to_summary(true))
 		return
 
 	state = RunState.UPGRADING
@@ -189,14 +204,17 @@ func _on_player_died() -> void:
 	_arena.player.set_controls_enabled(false)
 	SaveSystem.save_ult_charge(_ability_manager.ult_charge)
 	GameEvents.run_state_changed.emit("GAME_OVER")
-	run_ended.emit(false, current_area, _ability_manager.ult_charge, gold)
+	run_ended.emit(false, current_area, _ability_manager.ult_charge, gold, metrics.to_summary(false))
 
 
-func _on_damage_dealt(target: Node, _amount: float, is_backstab: bool, is_mark_pop: bool, _hit_pos: Vector2) -> void:
+func _on_damage_dealt(target: Node, amount: float, is_backstab: bool, is_mark_pop: bool, _hit_pos: Vector2) -> void:
 	if (state != RunState.PLAYING and state != RunState.TUTORIAL) or _ability_manager == null:
 		return
+	if target != null and target.is_in_group("player") and state == RunState.PLAYING:
+		metrics.record_damage_taken(amount)
 	if target != null and target.is_in_group("enemies"):
 		if state == RunState.PLAYING:
+			metrics.record_damage_dealt(amount, is_backstab)
 			_ability_manager.add_ult_charge(balance.ult_charge_per_hit)
 		if (is_backstab or is_mark_pop) and not _hitstop_active:
 			_trigger_hitstop(0.032)
@@ -215,6 +233,27 @@ func _trigger_hitstop(duration_sec: float) -> void:
 func _on_enemy_killed(_enemy: Node, _world_pos: Vector2) -> void:
 	if state != RunState.PLAYING or _ability_manager == null:
 		return
+	metrics.record_kill()
 	_ability_manager.add_ult_charge(balance.ult_charge_per_kill)
 	if _ability_manager.blade_storm.is_active and upgrade_manager.has_augment("blade_storm_lifesteal"):
 		_arena.player.heal(6.0)
+
+
+func _on_shot_fired(_kind: String) -> void:
+	if state == RunState.PLAYING:
+		metrics.record_shot_fired()
+
+
+func _on_shot_landed(_kind: String) -> void:
+	if state == RunState.PLAYING:
+		metrics.record_shot_landed()
+
+
+func _on_dash_reset() -> void:
+	if state == RunState.PLAYING:
+		metrics.record_dash_reset()
+
+
+func _on_mark_popped(_target_id: int, _world_pos: Vector2) -> void:
+	if state == RunState.PLAYING:
+		metrics.record_mark_pop()

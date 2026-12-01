@@ -20,22 +20,29 @@
 script = ExtResource("1_main")
 
 [node name="Arena" parent="." instance=ExtResource("2_arena")]
+process_mode = 1
 
 [node name="RunManager" type="Node" parent="."]
+process_mode = 1
 script = ExtResource("3_run")
 
 [node name="WaveManager" type="Node" parent="."]
+process_mode = 1
 script = ExtResource("4_wave")
 
 [node name="TutorialManager" type="Node" parent="."]
+process_mode = 1
 script = ExtResource("5_tut")
 
 [node name="AbilityManager" type="Node" parent="."]
+process_mode = 1
 script = ExtResource("6_abil")
 
 [node name="HUD" parent="." instance=ExtResource("7_hud")]
+process_mode = 1
 
 [node name="TutorialOverlay" parent="." instance=ExtResource("8_tutui")]
+process_mode = 1
 
 [node name="TransitionOverlay" parent="." instance=ExtResource("9_trans")]
 

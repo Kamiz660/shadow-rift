@@ -16,6 +16,7 @@ var player: Node2D = null
 var projectile_parent: Node = null
 var area_index: int = 1
 var is_boss: bool = false
+var is_boss_summon: bool = false
 var is_tutorial_dummy: bool = false
 
 var max_health: float = 60.0
@@ -73,15 +74,21 @@ func initialize(
 			attack_damage = balance.ranged_shooter_damage * dmg_scale
 			turn_speed = balance.ranged_shooter_turn_speed
 			hurt_radius = 16.0
+		"void_cleaver":
+			max_health = balance.void_cleaver_hp * hp_scale
+			move_speed = balance.void_cleaver_speed
+			attack_damage = balance.void_cleaver_damage * dmg_scale
+			turn_speed = balance.void_cleaver_turn_speed
+			hurt_radius = 20.0
 		"heavy_guardian":
 			max_health = balance.heavy_guardian_hp * hp_scale
 			move_speed = balance.heavy_guardian_speed
 			attack_damage = balance.heavy_guardian_damage * dmg_scale
 			turn_speed = balance.heavy_guardian_turn_speed
-			hurt_radius = 24.0 if not is_boss else 30.0
+			hurt_radius = 24.0 if not is_boss else 32.0
 			if is_boss:
 				max_health *= balance.final_boss_hp_multiplier
-				attack_damage *= 1.2
+				attack_damage *= 1.25
 
 	current_health = max_health
 	_is_dead = false
@@ -120,7 +127,9 @@ func turn_toward(target_dir: Vector2, delta: float, rate_multiplier: float = 1.0
 
 
 func apply_knockback(impulse: Vector2) -> void:
-	var resist := 0.35 if archetype == "heavy_guardian" else 1.0
+	var resist := 0.35 if archetype == "heavy_guardian" else (0.55 if archetype == "void_cleaver" else 1.0)
+	if is_boss:
+		resist = 0.15
 	knockback_vel += impulse * resist
 
 

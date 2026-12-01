@@ -12,7 +12,8 @@ static func compute_normal_attack(
 	target_pos: Vector2,
 	target_facing: Vector2,
 	damage_mult: float = 1.0,
-	backstab_bonus_mult: float = 1.0
+	backstab_bonus_mult: float = 1.0,
+	dash_empower_mult: float = 1.0
 ) -> Dictionary:
 	var dist := attacker_pos.distance_to(target_pos)
 	var is_stab := dist <= balance.normal_stab_range
@@ -22,7 +23,7 @@ static func compute_normal_attack(
 		target_facing,
 		balance.backstab_cone_angle_deg
 	)
-	var amount := balance.normal_attack_damage * damage_mult
+	var amount := balance.normal_attack_damage * damage_mult * dash_empower_mult
 	if is_backstab:
 		amount *= balance.backstab_multiplier * backstab_bonus_mult
 	elif is_stab:
@@ -31,6 +32,7 @@ static func compute_normal_attack(
 		"amount": amount,
 		"is_stab": is_stab,
 		"is_backstab": is_backstab,
+		"is_empowered": dash_empower_mult > 1.01,
 		"distance": dist,
 	}
 

@@ -53,3 +53,22 @@ static func _get_hurt_radius(enemy: Node) -> float:
 	if enemy.has_method("get_hurt_radius"):
 		return float(enemy.get_hurt_radius())
 	return 18.0
+
+
+static func is_target_in_cone(
+	origin: Vector2,
+	facing: Vector2,
+	radius: float,
+	angle_deg: float,
+	target_pos: Vector2,
+	target_radius: float = 0.0
+) -> bool:
+	var to_target := target_pos - origin
+	var dist := to_target.length()
+	if dist > radius + target_radius:
+		return false
+	if dist <= maxf(6.0, target_radius):
+		return true
+	var dir := facing.normalized() if facing.length_squared() > 0.0001 else Vector2.RIGHT
+	var dot := clampf(dir.dot(to_target / dist), -1.0, 1.0)
+	return rad_to_deg(acos(dot)) <= angle_deg * 0.5

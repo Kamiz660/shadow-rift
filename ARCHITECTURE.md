@@ -10,25 +10,29 @@ godot-game/
     main.tscn                # Root coordinator + Managers + UI layers
     arena/Arena.tscn         # Arena bounds, ArenaEnvironment renderer, entity layers, Camera2D
     entities/                # Player (+ PlayerVisuals), Projectile, RiftDaggerProjectile, HealPickup
-    enemies/                 # EnemyBase + inherited MeleeHunter, RangedShooter, HeavyGuardian
-    effects/                 # TeleportEffect, DashEffect, HitEffect, BackstabCritEffect, BladeStormEffect
-    ui/                      # HUD, MainMenu (+ MenuShowcase sharing PlayerVisuals), PauseMenu (Settings & Skin/Style switcher), TutorialOverlay, TransitionOverlay, UpgradeScreen, GameOverScreen, VictoryScreen
+    enemies/                 # EnemyBase + inherited MeleeHunter (Stalker), VoidCleaver (Cleaver), RangedShooter (Archer), HeavyGuardian (Juggernaut / Boss Malakor)
+    effects/                 # TeleportEffect, RiftSpinEffect, DashEffect, HitEffect, BackstabCritEffect, BladeStormEffect
+    ui/                      # HUD, MainMenu (+ MenuShowcase sharing PlayerVisuals), PauseMenu (Settings + Music/SFX + Skin/Style switcher), TutorialOverlay, TransitionOverlay, UpgradeScreen, GameOverScreen, VictoryScreen (+ ResultsViewBuilder)
   scripts/
     main.gd
     arena/                   # Arena (physics/camera), ArenaEnvironment (Style A/B procedural renderer), ReticleOverlay
-    core/                    # GameEvents (Autoload), AudioManager (Autoload), SaveSystem, RunManager, WaveManager, TutorialManager, VFXManager
+    core/                    # GameEvents (Autoload), AudioManager (Autoload SFX + Music crossfader), SaveSystem, RunManager, RunMetrics, WaveManager, TutorialManager, VFXManager
     config/                  # BalanceConfig, GameConfig, ControlsConfig
-    entities/                # Player (logic), PlayerVisuals (skins/scarf/Rebirth rig), Projectile, RiftDaggerObject, HealPickup
-    abilities/               # AbilityBase, AbilityManager, RiftDagger, HunterDagger, ShadowDash, BladeStorm
-    combat/                  # DamageSystem, CollisionSystem, MarkSystem, CooldownSystem, MovementSystem
-    enemies/                 # EnemyBase, MeleeHunterAI, RangedShooterAI, HeavyGuardianAI, EnemyVisuals (articulated constructs + dissolve), EnemyManager
+    entities/                # Player (logic + Dash Empower), PlayerVisuals (skins/scarf/Rebirth rig), Projectile, RiftDaggerObject, HealPickup
+    abilities/               # AbilityBase, AbilityManager, RiftDagger (Movement + Arrival Spin), HunterDagger (Sole Mark source), ShadowDash, BladeStorm
+    combat/                  # DamageSystem, CollisionSystem (+ cone queries), MarkSystem, CooldownSystem, MovementSystem
+    enemies/                 # EnemyBase, MeleeHunterAI, VoidCleaverAI, RangedShooterAI, HeavyGuardianAI (Juggernaut + Malakor Boss), EnemyVisuals, EnemyManager
     effects/                 # GPUParticles2D + Line2D + Tween effect controllers
     upgrades/                # UpgradeData, UpgradeManager, UpgradeSelector
-    ui/                      # UI controllers (presentation only)
+    ui/                      # UI controllers + ResultsViewBuilder (presentation only)
     utils/                   # MathUtils, VectorUtils, ProceduralTextures (FastNoiseLite, GradientTexture2D, Particle/Line2D factories)
+  tools/
+    generate_audio.py        # Offline procedural generator for high-paced synthwave BGM loops & layered SFX
   assets/
     shaders/                 # GL Compatibility CanvasItem shaders (arena_obsidian, arena_void_fog, rebirth_dissolve, skin_hologram, skin_void_ronin, enemy_dissolve_flash, ability_icon, liquid_fill, danger_vignette, boss_glitch, cyber_glitch)
-    audio/sfx/*.wav
+    audio/
+      music/*.wav            # combat_loop.wav, boss_malakor.wav, blade_storm_ult.wav
+      sfx/*.wav              # Combat & enemy telegraph SFX
   resources/
     balance/default_balance.tres
     upgrades/*.tres

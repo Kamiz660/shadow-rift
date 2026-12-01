@@ -10,10 +10,10 @@ const LIQUID_SHADER := preload("res://assets/shaders/liquid_fill.gdshader")
 const VIGNETTE_SHADER := preload("res://assets/shaders/danger_vignette.gdshader")
 
 const SKILL_TOOLTIPS := [
-	{"title": "Skill 1 — Rift Dagger [Q]", "desc": "Throw a dagger that sticks into foes or the ground. Press [Q] again to blink behind and Mark."},
-	{"title": "Skill 2 — Hunter Dagger [E]", "desc": "Holds 2 charges. Fires a fast piercing dagger that applies Mark (+35% vs Marked)."},
-	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Dash toward cursor with i-frames. Passing through a Marked foe pops Mark & RESETS Dash CD."},
-	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE blades + unlimited Dashes!"},
+	{"title": "Skill 1 — Rift Dagger [Q]", "desc": "Throw to anchor; press [Q] again to blink (behind if on foe) & cleave with a 360° spin slash. Never marks."},
+	{"title": "Skill 2 — Hunter Dagger [E]", "desc": "Holds 2 charges. Fires a piercing dagger that applies Mark (+40% vs Marked). Sole source of Marks."},
+	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Evade with i-frames. Dashing through ANY foe empowers your next throw (2.5s); dashing Marked foes RESETS Dash CD."},
+	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE blades + unlimited Dashes + Surge music!"},
 ]
 
 var _ability_manager: AbilityManager = null
@@ -33,6 +33,8 @@ var _ult_liquid_rect: ColorRect = null
 
 var _boss_ref: WeakRef = null
 var _boss_fill_style: StyleBoxFlat = null
+var _empower_badge: PanelContainer = null
+var _empower_label: Label = null
 
 @onready var _danger_vignette: ColorRect = $Root/DangerVignette
 @onready var _area_panel: PanelContainer = $Root/AreaPanel
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_boss_panel.hide()
 	_tooltip_panel.hide()
 	_build_skill_slots()
+	_build_empower_badge()
 
 	if not GameEvents.player_damaged.is_connected(_on_player_damaged):
 		GameEvents.player_damaged.connect(_on_player_damaged)
@@ -87,6 +90,8 @@ func _ready() -> void:
 		GameEvents.tutorial_step_changed.connect(_on_tutorial_step_changed)
 	if not GameEvents.dev_settings_changed.is_connected(_apply_dev_ui_settings):
 		GameEvents.dev_settings_changed.connect(_apply_dev_ui_settings)
+	if not GameEvents.dash_empower_changed.is_connected(_on_dash_empower_changed):
+		GameEvents.dash_empower_changed.connect(_on_dash_empower_changed)
 	_apply_dev_ui_settings()
 
 
@@ -492,6 +497,32 @@ func _on_boss_spawned(boss: Node, boss_name: String) -> void:
 func _on_area_started(_area_index: int, _theme: Dictionary) -> void:
 	_boss_ref = null
 	_boss_panel.hide()
+
+
+func _build_empower_badge() -> void:
+	_empower_badge = PanelContainer.new()
+	_empower_badge.name = "EmpowerBadge"
+	_empower_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_empower_badge.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.75, 0.52, 0.98, 0.85), 12.0, 6.0, 8, 2))
+	_empower_badge.position = Vector2(822, 632)
+	_empower_badge.visible = false
+	$Root.add_child(_empower_badge)
+
+	_empower_label = Label.new()
+	_empower_label.add_theme_font_size_override("font_size", 12)
+	_empower_label.add_theme_color_override("font_color", Color("#fef08a"))
+	_empower_label.text = "EMPOWERED"
+	_empower_badge.add_child(_empower_label)
+
+
+func _on_dash_empower_changed(active: bool, remaining: float, _duration: float) -> void:
+	if _empower_badge == null or _empower_label == null:
+		return
+	_empower_badge.visible = active
+	if active:
+		var sx := _skill_bar.position.x
+		_empower_badge.position = Vector2(sx + _skill_bar.size.x + 14.0 if sx < 650.0 else sx - 196.0, 636.0)
+		_empower_label.text = "NEXT HIT BUFF  •  %.1fs" % remaining
 
 
 func _on_tutorial_step_changed(active: bool, step_idx: int, total_steps: int, _title: String, _instruction: String) -> void:

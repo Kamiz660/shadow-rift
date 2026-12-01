@@ -163,11 +163,9 @@ func _on_body_entered(body: Node2D) -> void:
 	_local_offset = (global_position - body.global_position).limit_length(18.0)
 	_stick_remaining = _stick_duration
 
-	if _mark_system != null:
-		_mark_system.apply_mark(body, _stick_duration, "rift_dagger")
 	DamageSystem.apply_hit(body, _damage, {"source": "rift_dagger", "hit_pos": global_position})
 	GameEvents.emit_vfx("hit", global_position, {"kind": "rift"})
-	GameEvents.emit_sfx("mark_apply")
+	GameEvents.emit_sfx("stab_hit")
 	if _stick_burst != null:
 		_stick_burst.restart()
 		_stick_burst.emitting = true

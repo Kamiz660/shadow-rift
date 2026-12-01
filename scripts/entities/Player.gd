@@ -20,6 +20,9 @@ var facing_dir: Vector2 = Vector2.RIGHT
 var _attack_timer: float = 0.0
 var _iframe_timer: float = 0.0
 var _hit_flash_timer: float = 0.0
+var _dash_empower_timer: float = 0.0
+var _dash_empower_duration: float = 2.5
+var _dash_empower_mult: float = 1.0
 var _is_dead: bool = false
 var _controls_enabled: bool = true
 
@@ -51,6 +54,9 @@ func initialize(
 	_attack_timer = 0.0
 	_iframe_timer = 0.0
 	_hit_flash_timer = 0.0
+	_dash_empower_timer = 0.0
+	_dash_empower_mult = 1.0
+	GameEvents.dash_empower_changed.emit(false, 0.0, 1.0)
 	GameEvents.player_healed.emit(current_health, max_health)
 
 
@@ -89,6 +95,11 @@ func _physics_process(delta: float) -> void:
 	_attack_timer = maxf(0.0, _attack_timer - delta)
 	_iframe_timer = maxf(0.0, _iframe_timer - delta)
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
+	if _dash_empower_timer > 0.0:
+		_dash_empower_timer = maxf(0.0, _dash_empower_timer - delta)
+		GameEvents.dash_empower_changed.emit(_dash_empower_timer > 0.0, _dash_empower_timer, _dash_empower_duration)
+		if _dash_empower_timer <= 0.0:
+			_dash_empower_mult = 1.0
 
 	if ability_manager != null:
 		ability_manager.tick(delta)
@@ -117,7 +128,8 @@ func _physics_process(delta: float) -> void:
 			is_dashing,
 			is_storm,
 			_hit_flash_timer > 0.0,
-			balance.normal_stab_range
+			balance.normal_stab_range,
+			_dash_empower_timer > 0.0
 		)
 
 
@@ -141,9 +153,10 @@ func _fire_normal_attack(aim_pos: Vector2) -> void:
 	var atk_speed := upgrade_manager.attack_speed_mult if upgrade_manager else 1.0
 	_attack_timer = balance.normal_attack_interval / maxf(0.25, atk_speed)
 
+	var empower_mult := consume_dash_empower()
 	var dir := VectorUtils.safe_direction(global_position, aim_pos, facing_dir)
 	var proj: Projectile = PROJECTILE_SCENE.instantiate()
-	proj.global_position = global_position + dir * 16.0
+	proj.global_position = global_position + dir * 18.0
 	projectile_parent.add_child(proj)
 	proj.configure({
 		"direction": dir,
@@ -156,12 +169,37 @@ func _fire_normal_attack(aim_pos: Vector2) -> void:
 		"balance": balance,
 		"mark_system": ability_manager.mark_system if ability_manager else null,
 		"upgrade_manager": upgrade_manager,
-		"color": Color("#e2e8f0"),
-		"trail_color": Color("#38bdf8"),
+		"dash_empower_mult": empower_mult,
+		"color": Color("#fef08a") if empower_mult > 1.01 else Color("#e2e8f0"),
+		"trail_color": Color("#a855f7") if empower_mult > 1.01 else Color("#38bdf8"),
 	})
+	GameEvents.player_shot_fired.emit("normal")
 	GameEvents.emit_sfx("attack_throw", 0.09)
 	if _visuals != null:
 		_visuals.trigger_attack_squash()
+
+
+func grant_dash_empower(duration: float, mult: float) -> void:
+	_dash_empower_duration = maxf(0.1, duration)
+	_dash_empower_timer = _dash_empower_duration
+	_dash_empower_mult = maxf(1.0, mult)
+	GameEvents.dash_empower_changed.emit(true, _dash_empower_timer, _dash_empower_duration)
+	GameEvents.emit_sfx("dash_empower", 0.04)
+
+
+func consume_dash_empower() -> float:
+	if _dash_empower_timer <= 0.0:
+		return 1.0
+	var mult := _dash_empower_mult
+	_dash_empower_timer = 0.0
+	_dash_empower_mult = 1.0
+	GameEvents.dash_empower_changed.emit(false, 0.0, _dash_empower_duration)
+	return mult
+
+
+func trigger_spin_slash() -> void:
+	if _visuals != null:
+		_visuals.trigger_spin_slash()
 
 
 func face_towards(target_pos: Vector2) -> void:

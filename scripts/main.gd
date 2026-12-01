@@ -22,6 +22,9 @@ extends Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for gameplay_node in [_arena, _run_manager, _wave_manager, _tutorial_manager, _ability_manager, _hud, _tutorial_overlay]:
+		if gameplay_node != null:
+			gameplay_node.process_mode = Node.PROCESS_MODE_PAUSABLE
 	ControlsConfig.ensure_actions_registered()
 	_load_persisted_settings()
 
@@ -88,7 +91,8 @@ func _load_persisted_settings() -> void:
 	AudioManager.set_audio_settings(
 		float(saved.get("master_volume", 0.85)),
 		float(saved.get("sfx_volume", 0.85)),
-		bool(saved.get("muted", false))
+		bool(saved.get("muted", false)),
+		float(saved.get("bgm_volume", 0.72))
 	)
 
 
@@ -111,6 +115,7 @@ func _return_to_menu() -> void:
 	_arena.player.visible = false
 	_arena.reticle.set_active(false)
 	_run_manager.state = RunManager.RunState.MENU
+	GameEvents.run_state_changed.emit("MENU")
 	_hide_all_overlays()
 	_hud.hide()
 	_main_menu.refresh_state(SaveSystem.load_ult_charge(), SaveSystem.load_has_played())
@@ -152,6 +157,7 @@ func _open_pause() -> void:
 	_run_manager.resume_state = _run_manager.state
 	_run_manager.state = RunManager.RunState.PAUSED
 	get_tree().paused = true
+	GameEvents.run_state_changed.emit("PAUSED")
 	_arena.reticle.set_active(false)
 	_pause_menu.open_animated(false)
 
@@ -163,6 +169,7 @@ func _resume_from_pause() -> void:
 	_pause_menu.close_animated(func() -> void:
 		get_tree().paused = false
 		_run_manager.state = _run_manager.resume_state
+		GameEvents.run_state_changed.emit("PLAYING" if _run_manager.state == RunManager.RunState.PLAYING else "TUTORIAL")
 		_arena.reticle.set_active(true)
 	)
 
@@ -184,10 +191,10 @@ func _on_show_upgrades(choices: Array[UpgradeData], decline_gold: int, current_g
 	_upgrade_screen.show_choices(choices, decline_gold, current_gold, reroll_cost)
 
 
-func _on_run_ended(victory: bool, area_reached: int, ult_charge: float, gold_earned: int) -> void:
+func _on_run_ended(victory: bool, area_reached: int, ult_charge: float, gold_earned: int, summary: Dictionary = {}) -> void:
 	_hud.hide()
 	_arena.reticle.set_active(false)
 	if victory:
-		_victory_screen.show_victory(ult_charge, gold_earned)
+		_victory_screen.show_victory(ult_charge, gold_earned, summary)
 	else:
-		_game_over_screen.show_result(area_reached, ult_charge, gold_earned)
+		_game_over_screen.show_result(area_reached, ult_charge, gold_earned, summary)

@@ -13,9 +13,12 @@ var _facing_dir: Vector2 = Vector2.RIGHT
 var _velocity: Vector2 = Vector2.ZERO
 var _is_dashing: bool = false
 var _is_storm: bool = false
+var _is_empowered: bool = false
 var _hit_flash: bool = false
 var _debug_stab_range: float = 0.0
 var _showcase_mode: bool = false
+var _spin_angle: float = 0.0
+var _spin_tween: Tween = null
 
 var _time: float = 0.0
 var _skin: int = GameConfig.PlayerSkin.CYBER_NINJA
@@ -64,7 +67,8 @@ func set_visual_state(
 	dashing: bool,
 	storm: bool,
 	hit_flash: bool,
-	debug_range: float
+	debug_range: float,
+	empowered: bool = false
 ) -> void:
 	_facing_dir = facing
 	_velocity = vel
@@ -72,6 +76,17 @@ func set_visual_state(
 	_is_storm = storm
 	_hit_flash = hit_flash
 	_debug_stab_range = debug_range
+	_is_empowered = empowered
+
+
+func trigger_spin_slash() -> void:
+	if _spin_tween != null and _spin_tween.is_valid():
+		_spin_tween.kill()
+	_spin_angle = 0.0
+	_spin_tween = create_tween()
+	_spin_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_spin_tween.tween_property(self, "_spin_angle", TAU, 0.24)
+	_spin_tween.tween_callback(func() -> void: _spin_angle = 0.0)
 
 
 func trigger_attack_squash() -> void:
@@ -359,7 +374,7 @@ func _update_transforms_and_shaders() -> void:
 	var dash_stretch := Vector2(1.28, 0.78) if _is_dashing else Vector2(1.0 + speed_ratio * 0.06, 1.0 - speed_ratio * 0.04)
 
 	if _body_root != null:
-		_body_root.rotation = _facing_dir.angle()
+		_body_root.rotation = _facing_dir.angle() + _spin_angle
 		_body_root.scale = dash_stretch * _squash_scale * Vector2(breath, breath)
 		_body_root.modulate.a = 0.62 if _is_dashing else 1.0
 
@@ -379,15 +394,21 @@ func _update_transforms_and_shaders() -> void:
 		var glow_col := Color("#22d3ee")
 		if _is_storm:
 			glow_col = Color("#fbbf24")
+		elif _is_empowered:
+			glow_col = Color("#c084fc")
 		elif _skin == GameConfig.PlayerSkin.VOID_RONIN:
 			glow_col = Color("#c084fc")
-		glow_col.a = 0.24 + (0.14 if _is_storm else 0.0)
+		glow_col.a = 0.24 + (0.14 if _is_storm else (0.18 if _is_empowered else 0.0))
 		_core_glow.modulate = glow_col
 
 
 func _draw() -> void:
 	# Subtle ground drop-shadow anchored under silhouette
 	draw_circle(Vector2(0.0, 7.0), 14.5, Color(0.02, 0.03, 0.06, 0.52))
+	if _is_empowered:
+		var er := 21.0 + 2.5 * sin(_time * 12.0)
+		draw_arc(Vector2.ZERO, er, -_time * 5.0, -_time * 5.0 + PI * 1.4, 24, Color(0.75, 0.52, 0.98, 0.9), 2.3)
+		draw_arc(Vector2.ZERO, er * 0.85, _time * 4.0, _time * 4.0 + PI, 18, Color(0.98, 0.85, 0.28, 0.85), 1.8)
 	if _is_storm:
 		var rot := _time * 4.5
 		for i in range(3):

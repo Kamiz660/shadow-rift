@@ -144,7 +144,10 @@ static func create_burst_particles(opts: Dictionary) -> GPUParticles2D:
 	p.lifetime = float(opts.get("lifetime", 0.35))
 	p.one_shot = bool(opts.get("one_shot", true))
 	p.explosiveness = float(opts.get("explosiveness", 0.88))
-	p.texture = get_spark_streak_texture() if bool(opts.get("streak", true)) else get_soft_disc_texture(32)
+	var tex: Texture2D = get_spark_streak_texture()
+	if not bool(opts.get("streak", true)):
+		tex = get_soft_disc_texture(32)
+	p.texture = tex
 
 	var mat := ParticleProcessMaterial.new()
 	var ring_r := float(opts.get("ring_radius", 0.0))

@@ -25,6 +25,9 @@ var _hit_ids: Dictionary = {}
 var _trail_points: PackedVector2Array = PackedVector2Array()
 var _trail_line: Line2D = null
 var _glow_sprite: Sprite2D = null
+var _dash_empower_mult: float = 1.0
+var _size_scale: float = 1.0
+var _landed_shot: bool = false
 
 
 func configure(opts: Dictionary) -> void:
@@ -41,6 +44,12 @@ func configure(opts: Dictionary) -> void:
 	upgrade_manager = opts.get("upgrade_manager", null)
 	_color = opts.get("color", Color("#38bdf8") if is_player else Color("#fb7185"))
 	_trail_color = opts.get("trail_color", Color("#22d3ee") if is_player else Color("#f43f5e"))
+	_dash_empower_mult = float(opts.get("dash_empower_mult", 1.0))
+	var default_scale := 1.0
+	if is_player and kind == "normal":
+		default_scale = balance.normal_projectile_size_scale if balance else 1.6
+	_size_scale = float(opts.get("size_scale", default_scale))
+	_apply_hitbox_radius()
 	_spawn_pos = global_position
 	rotation = direction.angle()
 	_setup_trail_and_glow()
@@ -57,9 +66,22 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 
+func _apply_hitbox_radius() -> void:
+	var cs := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs != null and cs.shape is CircleShape2D:
+		var c := (cs.shape as CircleShape2D).duplicate() as CircleShape2D
+		if is_player and kind == "normal":
+			c.radius = 8.0 * _size_scale
+		elif is_player and kind == "hunter":
+			c.radius = 9.0
+		else:
+			c.radius = 7.5
+		cs.shape = c
+
+
 func _setup_trail_and_glow() -> void:
 	if _trail_line == null:
-		var w := 6.5 if kind == "hunter" else (7.0 if not is_player else 4.2)
+		var w := 6.5 if kind == "hunter" else (7.0 if not is_player else 5.8 * (_size_scale / 1.4))
 		_trail_line = ProceduralTextures.create_tapered_trail(
 			w,
 			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.78),
@@ -75,7 +97,7 @@ func _setup_trail_and_glow() -> void:
 		_glow_sprite = Sprite2D.new()
 		_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(32)
 		_glow_sprite.material = add_mat
-		var g_s := 0.56 if kind == "hunter" else (0.62 if not is_player else 0.42)
+		var g_s := 0.56 if kind == "hunter" else (0.62 if not is_player else (0.68 if _dash_empower_mult > 1.01 else 0.52))
 		_glow_sprite.scale = Vector2(g_s, g_s)
 		_glow_sprite.modulate = Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.45)
 		add_child(_glow_sprite)
@@ -111,6 +133,9 @@ func _on_body_entered(body: Node2D) -> void:
 		if not body.is_in_group("enemies"):
 			return
 		_hit_ids[bid] = true
+		if not _landed_shot:
+			_landed_shot = true
+			GameEvents.player_shot_landed.emit(kind)
 		_resolve_player_hit(body)
 		if not pierce:
 			queue_free()
@@ -153,20 +178,23 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 		enemy.global_position,
 		enemy_facing,
 		dmg_mult,
-		bs_bonus
+		bs_bonus,
+		_dash_empower_mult
 	)
 	var is_bs := bool(hit_info["is_backstab"])
 	var is_stab := bool(hit_info["is_stab"])
+	var is_emp := bool(hit_info["is_empowered"])
 	DamageSystem.apply_hit(enemy, float(hit_info["amount"]), {
 		"source": "normal",
 		"is_stab": is_stab,
 		"is_backstab": is_bs,
+		"is_empowered": is_emp,
 		"hit_pos": enemy.global_position,
 	})
-	if is_bs:
-		GameEvents.emit_vfx("backstab_crit", enemy.global_position, {"dir": direction})
-		GameEvents.emit_sfx("backstab_crit")
-		GameEvents.emit_shake(4.5, 0.1)
+	if is_bs or is_emp:
+		GameEvents.emit_vfx("backstab_crit" if is_bs else "hit", enemy.global_position, {"dir": direction, "kind": "mark_pop" if is_emp else "normal"})
+		GameEvents.emit_sfx("backstab_crit" if is_bs else "mark_pop")
+		GameEvents.emit_shake(5.0 if is_bs else 4.2, 0.12)
 	elif is_stab:
 		GameEvents.emit_vfx("hit", enemy.global_position, {"kind": "stab"})
 		GameEvents.emit_sfx("stab_hit")
@@ -177,19 +205,19 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 
 func _draw() -> void:
 	if is_player:
-		var len_tip := 17.5 if kind == "hunter" else 13.0
-		var wing := 6.0 if kind == "hunter" else 4.4
+		var base_len := 17.5 if kind == "hunter" else (13.0 * _size_scale)
+		var wing := 6.0 if kind == "hunter" else (4.4 * _size_scale)
 		var poly := PackedVector2Array([
-			Vector2(len_tip, 0.0),
-			Vector2(-len_tip * 0.35, -wing),
-			Vector2(-len_tip * 0.6, -wing * 0.4),
-			Vector2(-len_tip * 0.25, 0.0),
-			Vector2(-len_tip * 0.6, wing * 0.4),
-			Vector2(-len_tip * 0.35, wing),
+			Vector2(base_len, 0.0),
+			Vector2(-base_len * 0.35, -wing),
+			Vector2(-base_len * 0.6, -wing * 0.4),
+			Vector2(-base_len * 0.25, 0.0),
+			Vector2(-base_len * 0.6, wing * 0.4),
+			Vector2(-base_len * 0.35, wing),
 		])
 		draw_colored_polygon(poly, _color)
-		draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE, 1.3)
-		draw_line(Vector2(-2.0, 0.0), Vector2(len_tip * 0.65, 0.0), Color("#f8fafc"), 1.6)
+		draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE if _dash_empower_mult <= 1.01 else Color("#fef08a"), 1.5)
+		draw_line(Vector2(-2.0, 0.0), Vector2(base_len * 0.65, 0.0), Color("#f8fafc"), 1.9)
 	else:
 		# Crisp glowing enemy energy orb with rotating diamond ring
 		draw_circle(Vector2.ZERO, 8.2, Color(_color, 0.32))

@@ -48,5 +48,6 @@ func activate(aim_pos: Vector2) -> bool:
 	})
 
 	cooldown_system.consume(skill_id, upgrade_manager.haste_mult)
+	GameEvents.player_shot_fired.emit("hunter")
 	GameEvents.emit_sfx("hunter_throw")
 	return true

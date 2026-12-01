@@ -90,6 +90,18 @@ max_value = 1.0
 step = 0.05
 value = 0.85
 
+[node name="MusicLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Music Volume"
+
+[node name="MusicSlider" type="HSlider" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.72
+
 [node name="MuteLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -205,6 +217,7 @@ text = "Main Menu"
 
 [connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/MasterSlider" to="." method="_on_audio_changed"]
 [connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/SfxSlider" to="." method="_on_audio_changed"]
+[connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/MusicSlider" to="." method="_on_audio_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/MuteCheck" to="." method="_on_audio_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/ShakeCheck" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/TutorialCheck" to="." method="_on_dev_option_changed"]

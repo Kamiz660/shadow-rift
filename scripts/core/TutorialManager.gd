@@ -93,8 +93,8 @@ func _enter_step(next_step: Step) -> void:
 		Step.SKILLS_MARK:
 			GameEvents.tutorial_step_changed.emit(
 				true, 3, 4,
-				"STEP 3/4  •  RIFT BLINK & MARK",
-				"Press [Q] to stick a Rift Dagger, then [Q] again to BLINK behind — or press [E] (2 charges) to Mark!"
+				"STEP 3/4  •  RIFT BLINK & HUNTER MARK",
+				"Press [Q] to stick a Rift Dagger & [Q] again to blink+spin, then press [E] (2 charges) to MARK the dummy!"
 			)
 		Step.DASH_RESET:
 			if _dummy != null and is_instance_valid(_dummy) and _ability_manager != null:

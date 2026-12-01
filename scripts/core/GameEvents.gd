@@ -49,6 +49,14 @@ signal run_state_changed(state_name: String)
 signal tutorial_step_changed(active: bool, step_idx: int, total_steps: int, title: String, instruction: String)
 @warning_ignore("unused_signal")
 signal dev_settings_changed()
+@warning_ignore("unused_signal")
+signal dash_empower_changed(active: bool, remaining: float, duration: float)
+@warning_ignore("unused_signal")
+signal player_shot_fired(kind: String)
+@warning_ignore("unused_signal")
+signal player_shot_landed(kind: String)
+@warning_ignore("unused_signal")
+signal dash_reset_triggered()
 
 var hud_layout_preset: int = GameConfig.HudLayoutPreset.CLASSIC_BOTTOM_CENTER
 var ult_meter_style: int = GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR

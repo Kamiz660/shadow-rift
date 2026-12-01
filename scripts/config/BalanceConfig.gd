@@ -12,39 +12,44 @@ extends Resource
 @export var rebirth_duration: float = 1.35
 
 @export_group("Normal Attack & Backstab")
-@export var normal_attack_damage: float = 16.0
-@export var normal_attack_interval: float = 0.46
-@export var normal_projectile_speed: float = 620.0
+@export var normal_attack_damage: float = 9.0
+@export var normal_attack_interval: float = 0.88
+@export var normal_projectile_speed: float = 350.0
 @export var normal_projectile_range: float = 520.0
-@export var normal_stab_range: float = 155.0
-@export var normal_stab_multiplier: float = 1.35
-@export var backstab_multiplier: float = 2.75
+@export var normal_projectile_size_scale: float = 1.6
+@export var normal_stab_range: float = 160.0
+@export var normal_stab_multiplier: float = 1.45
+@export var backstab_multiplier: float = 3.0
 @export var backstab_cone_angle_deg: float = 125.0
 
 @export_group("Skill 1 - Rift Dagger")
-@export var rift_dagger_speed: float = 920.0
+@export var rift_dagger_speed: float = 780.0
 @export var rift_dagger_max_range: float = 500.0
-@export var rift_dagger_stick_duration: float = 4.8
-@export var rift_dagger_cooldown: float = 3.4
-@export var rift_dagger_damage: float = 20.0
-@export var rift_blink_behind_offset: float = 48.0
+@export var rift_dagger_stick_duration: float = 5.2
+@export var rift_dagger_cooldown: float = 2.1
+@export var rift_dagger_damage: float = 16.0
+@export var rift_blink_behind_offset: float = 52.0
 @export var rift_blink_mark_radius: float = 115.0
+@export var rift_spin_radius: float = 120.0
+@export var rift_spin_damage: float = 28.0
 
 @export_group("Skill 2 - Hunter Dagger")
-@export var hunter_dagger_speed: float = 980.0
+@export var hunter_dagger_speed: float = 680.0
 @export var hunter_dagger_max_range: float = 950.0
-@export var hunter_dagger_cooldown: float = 3.2
+@export var hunter_dagger_cooldown: float = 3.0
 @export var hunter_dagger_max_charges: int = 2
-@export var hunter_dagger_damage: float = 30.0
-@export var hunter_dagger_marked_bonus_multiplier: float = 1.35
+@export var hunter_dagger_damage: float = 26.0
+@export var hunter_dagger_marked_bonus_multiplier: float = 1.40
 
 @export_group("Skill 3 - Shadow Dash")
-@export var dash_speed: float = 860.0
-@export var dash_duration: float = 0.22
-@export var dash_iframe_duration: float = 0.30
-@export var dash_cooldown: float = 5.5
-@export var dash_hit_radius: float = 34.0
-@export var dash_base_damage: float = 14.0
+@export var dash_speed: float = 720.0
+@export var dash_duration: float = 0.25
+@export var dash_iframe_duration: float = 0.36
+@export var dash_cooldown: float = 5.2
+@export var dash_hit_radius: float = 36.0
+@export var dash_base_damage: float = 18.0
+@export var dash_empower_multiplier: float = 2.4
+@export var dash_empower_duration: float = 2.5
 
 @export_group("Mark System")
 @export var mark_duration: float = 6.5
@@ -89,16 +94,27 @@ extends Resource
 @export var ranged_shooter_recover_duration: float = 0.60
 
 @export_group("Enemies - HeavyGuardian")
-@export var heavy_guardian_hp: float = 155.0
-@export var heavy_guardian_speed: float = 90.0
-@export var heavy_guardian_damage: float = 24.0
-@export var heavy_guardian_turn_speed: float = 1.35
-@export var heavy_guardian_attack_cooldown: float = 2.8
-@export var heavy_guardian_telegraph_duration: float = 1.10
-@export var heavy_guardian_slam_radius: float = 135.0
-@export var heavy_guardian_recover_duration: float = 0.85
-@export var final_boss_hp_multiplier: float = 2.6
-@export var final_boss_slam_radius: float = 175.0
+@export var heavy_guardian_hp: float = 195.0
+@export var heavy_guardian_speed: float = 56.0
+@export var heavy_guardian_damage: float = 32.0
+@export var heavy_guardian_turn_speed: float = 0.95
+@export var heavy_guardian_attack_cooldown: float = 3.2
+@export var heavy_guardian_telegraph_duration: float = 1.45
+@export var heavy_guardian_slam_radius: float = 165.0
+@export var heavy_guardian_recover_duration: float = 1.25
+@export var final_boss_hp_multiplier: float = 2.8
+@export var final_boss_slam_radius: float = 210.0
+
+@export_group("Enemies - VoidCleaver")
+@export var void_cleaver_hp: float = 105.0
+@export var void_cleaver_speed: float = 78.0
+@export var void_cleaver_damage: float = 28.0
+@export var void_cleaver_turn_speed: float = 1.35
+@export var void_cleaver_attack_cooldown: float = 2.6
+@export var void_cleaver_telegraph_duration: float = 1.30
+@export var void_cleaver_cleave_radius: float = 165.0
+@export var void_cleaver_cleave_angle_deg: float = 128.0
+@export var void_cleaver_recover_duration: float = 1.20
 
 @export_group("Pickups, Pacing & Economy")
 @export var area_intro_breather: float = 1.25

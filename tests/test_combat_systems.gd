@@ -124,4 +124,97 @@ func test_central_balance_pacing_and_hud_clearance() -> void:
 	assert_gt(cfg.hunter_dagger_speed, cfg.normal_projectile_speed, "Hunter Dagger should stay snappier than basic throws")
 	assert_gt(cfg.mark_pop_burst_damage, cfg.normal_attack_damage * 2.0, "Mark pop combo should reward ability chains")
 	assert_true(cfg.ranged_shooter_projectile_speed < 340.0, "Enemy projectiles should remain readable/dodgeable")
+	assert_true(cfg.rift_dagger_cooldown < cfg.dash_cooldown, "Q Rift Dagger should have faster CD than Shadow Dash")
 	assert_true(GameConfig.ARENA_RECT.end.y <= 550.0, "Bottom HUD must sit cleanly below arena bounds")
+
+
+func test_dash_empower_and_backstab_stacking() -> void:
+	var bal := _make_balance()
+	var target_pos := Vector2(400, 300)
+	var target_facing := Vector2.RIGHT
+	# Base far = 20, Backstab = 50; with 2.4x Dash Empower = 48 (far) and 120 (backstab)
+	var far_emp := DamageSystem.compute_normal_attack(bal, Vector2(100, 300), target_pos, target_facing, 1.0, 1.0, 2.4)
+	assert_true(far_emp["is_empowered"], "Flag should reflect Dash Empower multiplier > 1")
+	assert_eq(far_emp["amount"], 48.0)
+	var bs_emp := DamageSystem.compute_normal_attack(bal, Vector2(310, 300), target_pos, target_facing, 1.0, 1.0, 2.4)
+	assert_true(bs_emp["is_backstab"])
+	assert_eq(bs_emp["amount"], 120.0)
+
+
+func test_void_cleaver_cone_hit_detection() -> void:
+	var origin := Vector2(400, 300)
+	var facing := Vector2.RIGHT
+	assert_true(CollisionSystem.is_target_in_cone(origin, facing, 165.0, 128.0, Vector2(520, 300), 14.0), "Direct front target must be hit by Cleaver cone")
+	assert_true(CollisionSystem.is_target_in_cone(origin, facing, 165.0, 128.0, Vector2(490, 380), 14.0), "Within 64-deg half angle must be hit")
+	assert_false(CollisionSystem.is_target_in_cone(origin, facing, 165.0, 128.0, Vector2(310, 300), 14.0), "Behind Cleaver must remain safe for Backstabs")
+	assert_false(CollisionSystem.is_target_in_cone(origin, facing, 165.0, 128.0, Vector2(610, 300), 14.0), "Out of range target must remain safe")
+
+
+func test_rift_dagger_blink_spins_without_marking() -> void:
+	var bal := _make_balance()
+	var ms := MarkSystem.new()
+	var cds := CooldownSystem.new()
+	var upg := UpgradeManager.new()
+	var p := Node2D.new()
+	var enemy := EnemyBase.new()
+	enemy.global_position = Vector2(520, 300)
+	enemy.current_health = 100.0
+	enemy.max_health = 100.0
+	track(p)
+	track(enemy)
+
+	var rift := RiftDagger.new()
+	track(rift)
+	var dagger := RiftDaggerObject.new()
+	dagger.global_position = Vector2(500, 300)
+	dagger.stuck_enemy = enemy
+	track(dagger)
+
+	var provider := func() -> Array: return [enemy]
+	rift.setup(bal, p, cds, ms, upg, provider, null)
+	rift.active_dagger = dagger
+	rift._execute_blink()
+
+	assert_false(ms.is_marked(enemy), "Q Rift Dagger retrieval spin MUST NOT mark enemies")
+	assert_true(enemy.current_health < 100.0, "Q Rift Dagger arrival spin must deal surrounding damage")
+
+
+func test_run_metrics_accuracy_peak_dps_and_threat_skulls() -> void:
+	var m := RunMetrics.new()
+	m.record_shot_fired()
+	m.record_shot_fired()
+	m.record_shot_fired()
+	m.record_shot_fired()
+	m.record_shot_landed()
+	m.record_shot_landed()
+	m.record_shot_landed()
+	assert_eq(m.get_accuracy_percent(), 75.0)
+
+	m.tick(1.0)
+	m.record_damage_dealt(120.0, true)
+	m.tick(0.5)
+	m.record_damage_dealt(80.0, false)
+	# 200 dmg in 2.0s rolling window = 100.0 Peak DPS
+	assert_eq(m.highest_dps, 100.0)
+	m.tick(2.5)
+	m.record_damage_dealt(20.0, false)
+	assert_eq(m.highest_dps, 100.0, "Peak DPS must retain highest 2s burst window")
+
+	for _i in range(6):
+		m.record_dash_reset()
+	m.record_damage_taken(35.0)
+	assert_eq(m.compute_threat_skulls(true), 5, "Fast, accurate, high-reset Victory run should achieve 5-skull Apex threat")
+	assert_true(m.compute_threat_skulls(false) <= 3, "Defeat threat skulls must cap at 3")
+
+
+func test_pause_process_mode_hierarchy() -> void:
+	var main_packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene
+	assert_true(main_packed != null, "main.tscn must load cleanly")
+	var inst := main_packed.instantiate()
+	track(inst)
+	assert_eq(inst.get_node("Arena").process_mode, Node.PROCESS_MODE_PAUSABLE, "Arena must pause on Esc/Boss")
+	assert_eq(inst.get_node("WaveManager").process_mode, Node.PROCESS_MODE_PAUSABLE, "WaveManager must pause on Esc/Boss")
+	assert_eq(inst.get_node("RunManager").process_mode, Node.PROCESS_MODE_PAUSABLE, "RunManager must pause on Esc/Boss")
+	assert_eq(inst.get_node("PauseMenu").process_mode, Node.PROCESS_MODE_ALWAYS, "PauseMenu must stay responsive while paused")
+	assert_eq(inst.get_node("BossIntroOverlay").process_mode, Node.PROCESS_MODE_ALWAYS, "BossIntroOverlay must animate while paused")
+	assert_eq(inst.get_node("VictoryScreen").process_mode, Node.PROCESS_MODE_ALWAYS, "VictoryScreen must stay responsive while paused")
