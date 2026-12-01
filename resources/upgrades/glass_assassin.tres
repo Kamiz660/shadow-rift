@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "glass_assassin"
+title = "Glass Assassin"
+description = "Sacrifice vitality for lethal burst precision."
+category = "stat"
+rarity = "Epic"
+icon_id = "dagger_crit"
+max_stacks = 1
+accent_color = Color(0.98, 0.75, 0.14, 1)
+benefits = PackedStringArray("+32% All Damage", "+35% Backstab Multiplier")
+drawbacks = PackedStringArray("-20 Max Health")
+damage_mult_add = 0.32
+backstab_mult_add = 0.35
+max_health_add = -20.0

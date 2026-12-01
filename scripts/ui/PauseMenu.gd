@@ -1,0 +1,140 @@
+class_name PauseMenu
+extends CanvasLayer
+
+## Pause & Settings overlay triggered by Esc with smooth fade/scale transition.
+## Includes Audio/Feel settings AND a live Dev Options UI switcher.
+
+signal resume_requested()
+signal retry_requested()
+signal main_menu_requested()
+
+@onready var _backdrop: ColorRect = $Backdrop
+@onready var _panel: PanelContainer = $Center/Panel
+@onready var _master_slider: HSlider = $Center/Panel/VBox/SettingsGrid/MasterSlider
+@onready var _sfx_slider: HSlider = $Center/Panel/VBox/SettingsGrid/SfxSlider
+@onready var _mute_check: CheckButton = $Center/Panel/VBox/SettingsGrid/MuteCheck
+@onready var _shake_check: CheckButton = $Center/Panel/VBox/SettingsGrid/ShakeCheck
+@onready var _tutorial_check: CheckButton = $Center/Panel/VBox/SettingsGrid/TutorialCheck
+
+@onready var _layout_opt: OptionButton = $Center/Panel/VBox/DevGrid/LayoutOption
+@onready var _ult_opt: OptionButton = $Center/Panel/VBox/DevGrid/UltStyleOption
+@onready var _dmg_num_check: CheckButton = $Center/Panel/VBox/DevGrid/DmgNumCheck
+@onready var _debug_cone_check: CheckButton = $Center/Panel/VBox/DevGrid/DebugConeCheck
+@onready var _resume_btn: Button = $Center/Panel/VBox/Buttons/ResumeButton
+@onready var _retry_btn: Button = $Center/Panel/VBox/Buttons/RetryButton
+@onready var _menu_btn: Button = $Center/Panel/VBox/Buttons/MenuButton
+
+var _tween: Tween = null
+
+
+func _ready() -> void:
+	_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BORDER_SUBTLE, 28.0, 22.0, 12, 1))
+	UITheme.style_button(_resume_btn, "primary")
+	UITheme.style_button(_retry_btn, "secondary")
+	UITheme.style_button(_menu_btn, "ghost")
+
+	_layout_opt.clear()
+	_layout_opt.add_item("Classic Bottom-Center", GameConfig.HudLayoutPreset.CLASSIC_BOTTOM_CENTER)
+	_layout_opt.add_item("Tactical Bottom-Left", GameConfig.HudLayoutPreset.TACTICAL_BOTTOM_LEFT)
+	_layout_opt.add_item("Minimal Top-Corner", GameConfig.HudLayoutPreset.MINIMAL_TOP_CORNER)
+
+	_ult_opt.clear()
+	_ult_opt.add_item("Liquid Wave Ult Icon", GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR)
+	_ult_opt.add_item("Clean Minimal Ult Icon", GameConfig.UltMeterStyle.CIRCULAR_RIFT_CORE)
+
+	sync_from_state()
+
+
+func open_animated(from_main_menu: bool = false) -> void:
+	_retry_btn.visible = not from_main_menu
+	_menu_btn.visible = not from_main_menu
+	_resume_btn.text = "Back" if from_main_menu else "Resume"
+	var title_lbl := get_node_or_null("Center/Panel/VBox/Title") as Label
+	if title_lbl != null:
+		title_lbl.text = "SETTINGS" if from_main_menu else "PAUSED & SETTINGS"
+
+	sync_from_state()
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	show()
+	_backdrop.modulate.a = 0.0
+	_panel.modulate.a = 0.0
+	_panel.pivot_offset = _panel.size * 0.5
+	_panel.scale = Vector2(0.94, 0.94)
+
+	_tween = create_tween()
+	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_backdrop, "modulate:a", 1.0, 0.18)
+	_tween.parallel().tween_property(_panel, "modulate:a", 1.0, 0.18)
+	_tween.parallel().tween_property(_panel, "scale", Vector2.ONE, 0.18)
+
+
+func close_animated(on_done: Callable) -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_panel.pivot_offset = _panel.size * 0.5
+	_tween = create_tween()
+	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_backdrop, "modulate:a", 0.0, 0.13)
+	_tween.parallel().tween_property(_panel, "modulate:a", 0.0, 0.13)
+	_tween.parallel().tween_property(_panel, "scale", Vector2(0.95, 0.95), 0.13)
+	_tween.tween_callback(func() -> void:
+		hide()
+		if on_done.is_valid():
+			on_done.call()
+	)
+
+
+func sync_from_state() -> void:
+	_master_slider.set_value_no_signal(AudioManager.master_volume)
+	_sfx_slider.set_value_no_signal(AudioManager.sfx_volume)
+	_mute_check.set_pressed_no_signal(AudioManager.muted)
+	_shake_check.set_pressed_no_signal(GameEvents.screen_shake_enabled)
+	_tutorial_check.set_pressed_no_signal(GameEvents.tutorial_enabled)
+
+	_layout_opt.select(clampi(GameEvents.hud_layout_preset, 0, 2))
+	_ult_opt.select(clampi(GameEvents.ult_meter_style, 0, 1))
+	_dmg_num_check.set_pressed_no_signal(GameEvents.show_damage_numbers)
+	_debug_cone_check.set_pressed_no_signal(GameEvents.show_debug_cones)
+
+
+func _save_all_settings() -> void:
+	var data := GameEvents.export_settings()
+	var audio := AudioManager.export_audio_settings()
+	for k in audio.keys():
+		data[k] = audio[k]
+	SaveSystem.save_settings(data)
+
+
+func _on_audio_changed(_val: Variant = null) -> void:
+	AudioManager.set_audio_settings(_master_slider.value, _sfx_slider.value, _mute_check.button_pressed)
+	_save_all_settings()
+
+
+func _on_dev_option_changed(_val: Variant = null) -> void:
+	GameEvents.apply_settings({
+		"hud_layout_preset": _layout_opt.get_selected_id(),
+		"ult_meter_style": _ult_opt.get_selected_id(),
+		"show_damage_numbers": _dmg_num_check.button_pressed,
+		"show_debug_cones": _debug_cone_check.button_pressed,
+		"screen_shake_enabled": _shake_check.button_pressed,
+		"tutorial_enabled": _tutorial_check.button_pressed,
+	})
+	_save_all_settings()
+
+
+func _on_resume_pressed() -> void:
+	GameEvents.emit_sfx("ui_click")
+	resume_requested.emit()
+
+
+func _on_retry_pressed() -> void:
+	GameEvents.emit_sfx("ui_click")
+	retry_requested.emit()
+
+
+func _on_menu_pressed() -> void:
+	GameEvents.emit_sfx("ui_click")
+	main_menu_requested.emit()

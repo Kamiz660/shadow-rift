@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "temporal_flux"
+title = "Temporal Flux"
+description = "Accelerates skill cooldown recovery."
+category = "stat"
+rarity = "Uncommon"
+icon_id = "hourglass"
+max_stacks = 3
+accent_color = Color(0.2, 0.83, 0.6, 1)
+benefits = PackedStringArray("+22% Cooldown Haste")
+haste_add = 0.22

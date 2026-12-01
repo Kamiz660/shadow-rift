@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "twin_quiver"
+title = "Twin Quiver"
+description = "Carry more Hunter Daggers and detonate Marks harder."
+category = "skill"
+rarity = "Rare"
+icon_id = "quiver"
+max_stacks = 2
+accent_color = Color(0.22, 0.74, 0.97, 1)
+benefits = PackedStringArray("+1 [E] Hunter Max Charge", "+25% Mark Pop Burst")
+mark_pop_mult_add = 0.25
+hunter_extra_charges = 1

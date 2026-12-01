@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "void_vitality"
+title = "Void Vitality"
+description = "Reinforce your spectral shell between waves."
+category = "stat"
+rarity = "Common"
+icon_id = "heart"
+max_stacks = 3
+accent_color = Color(0.58, 0.64, 0.72, 1)
+benefits = PackedStringArray("+30 Max HP", "+25 Instant Heal")
+max_health_add = 30.0
+heal_amount = 25.0

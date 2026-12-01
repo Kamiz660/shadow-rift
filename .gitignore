@@ -1,0 +1,8 @@
+# Godot 4+ auto-generated cache and local user files
+.godot/
+*.tmp
+*.bak
+*.log
+export_presets.cfg
+.DS_Store
+Thumbs.db

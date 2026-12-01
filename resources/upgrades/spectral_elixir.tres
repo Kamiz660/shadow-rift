@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "spectral_elixir"
+title = "Spectral Elixir"
+description = "Mend your wounds before entering the next area."
+category = "heal"
+rarity = "Common"
+icon_id = "elixir"
+max_stacks = 99
+accent_color = Color(0.29, 0.87, 0.5, 1)
+benefits = PackedStringArray("+40 Instant Heal")
+heal_amount = 40.0

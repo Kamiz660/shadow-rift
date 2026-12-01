@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "soul_siphon"
+title = "Soul Siphon"
+description = "Sustain yourself during Blade Storm frenzies."
+category = "skill"
+rarity = "Epic"
+icon_id = "storm"
+max_stacks = 1
+accent_color = Color(0.98, 0.75, 0.14, 1)
+benefits = PackedStringArray("[R] Kills heal +6 HP", "+25% Mark Pop Burst")
+mark_pop_mult_add = 0.25
+augments = PackedStringArray("blade_storm_lifesteal")

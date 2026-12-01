@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/upgrades/UpgradeData.gd" id="1_upg"]
+
+[resource]
+script = ExtResource("1_upg")
+id = "phantom_stride"
+title = "Phantom Stride"
+description = "Fluid footwork for dodging and rapid throws."
+category = "stat"
+rarity = "Common"
+icon_id = "boots"
+max_stacks = 3
+accent_color = Color(0.58, 0.64, 0.72, 1)
+benefits = PackedStringArray("+40 Move Speed", "+15% Attack Speed")
+move_speed_add = 40.0
+attack_speed_mult_add = 0.15

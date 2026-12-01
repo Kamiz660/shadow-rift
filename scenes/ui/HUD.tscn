@@ -1,0 +1,152 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/HUD.gd" id="1_hud"]
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DangerVignette" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="AreaPanel" type="PanelContainer" parent="Root"]
+layout_mode = 0
+offset_left = 440.0
+offset_top = 14.0
+offset_right = 840.0
+offset_bottom = 48.0
+mouse_filter = 2
+
+[node name="AreaLabel" type="Label" parent="Root/AreaPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "AREA 1/5 • Shadow Courtyard"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BossPanel" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 0
+offset_left = 390.0
+offset_top = 54.0
+offset_right = 890.0
+offset_bottom = 100.0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/BossPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BossName" type="Label" parent="Root/BossPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.99, 0.65, 0.68, 1)
+theme_override_font_sizes/font_size = 12
+text = "THE FRACTURED WARDEN"
+horizontal_alignment = 1
+
+[node name="BossHPBar" type="ProgressBar" parent="Root/BossPanel/VBox"]
+custom_minimum_size = Vector2(0, 11)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="VitalsPanel" type="PanelContainer" parent="Root"]
+layout_mode = 0
+offset_left = 473.0
+offset_top = 558.0
+offset_right = 807.0
+offset_bottom = 604.0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/VitalsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="HPRow" type="HBoxContainer" parent="Root/VitalsPanel/VBox"]
+layout_mode = 2
+
+[node name="HPLabel" type="Label" parent="Root/VitalsPanel/VBox/HPRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.58, 0.92, 0.72, 1)
+theme_override_font_sizes/font_size = 11
+text = "HEALTH"
+
+[node name="HPValue" type="Label" parent="Root/VitalsPanel/VBox/HPRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "100 / 100"
+
+[node name="GoldValue" type="Label" parent="Root/VitalsPanel/VBox/HPRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.72, 0.3, 1)
+theme_override_font_sizes/font_size = 12
+text = "   0g"
+
+[node name="HPBar" type="ProgressBar" parent="Root/VitalsPanel/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+value = 100.0
+show_percentage = false
+
+[node name="SkillBar" type="HBoxContainer" parent="Root"]
+layout_mode = 0
+offset_left = 473.0
+offset_top = 614.0
+offset_right = 807.0
+offset_bottom = 696.0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="SkillTooltip" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 0
+offset_right = 270.0
+offset_bottom = 86.0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/SkillTooltip"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TooltipTitle" type="Label" parent="Root/SkillTooltip/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "Skill"
+
+[node name="TooltipDesc" type="Label" parent="Root/SkillTooltip/VBox"]
+custom_minimum_size = Vector2(246, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.64, 0.72, 1)
+theme_override_font_sizes/font_size = 11
+text = "Description"
+autowrap_mode = 3
+
+[node name="HintLabel" type="Label" parent="Root"]
+layout_mode = 0
+offset_left = 960.0
+offset_top = 18.0
+offset_right = 1256.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.58, 0.64, 0.72, 1)
+theme_override_font_sizes/font_size = 12
+text = "[ESC] Settings & Dev UI"
+horizontal_alignment = 2

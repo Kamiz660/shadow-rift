@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/UpgradeScreen.gd" id="1_us"]
+
+[node name="UpgradeScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 25
+script = ExtResource("1_us")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.07, 0.92)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = "AREA CLEARED — CHOOSE AN UPGRADE"
+horizontal_alignment = 1
+
+[node name="GoldLabel" type="Label" parent="Center/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.72, 0.3, 0.9)
+theme_override_font_sizes/font_size = 13
+text = "Gold: 0"
+horizontal_alignment = 1
+
+[node name="CardsBox" type="HBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="FooterWrap" type="CenterContainer" parent="Center/VBox"]
+layout_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="Center/VBox/FooterWrap"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RerollButton" type="Button" parent="Center/VBox/FooterWrap/FooterRow"]
+custom_minimum_size = Vector2(140, 30)
+layout_mode = 2
+text = "Reroll  (20g)"
+
+[node name="DeclineButton" type="Button" parent="Center/VBox/FooterWrap/FooterRow"]
+custom_minimum_size = Vector2(190, 30)
+layout_mode = 2
+text = "Decline all (+15 Gold)"
+
+[connection signal="pressed" from="Center/VBox/FooterWrap/FooterRow/RerollButton" to="." method="_on_reroll_pressed"]
+[connection signal="pressed" from="Center/VBox/FooterWrap/FooterRow/DeclineButton" to="." method="_on_decline_pressed"]

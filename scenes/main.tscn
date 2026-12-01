@@ -1,0 +1,52 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/arena/Arena.tscn" id="2_arena"]
+[ext_resource type="Script" path="res://scripts/core/RunManager.gd" id="3_run"]
+[ext_resource type="Script" path="res://scripts/core/WaveManager.gd" id="4_wave"]
+[ext_resource type="Script" path="res://scripts/core/TutorialManager.gd" id="5_tut"]
+[ext_resource type="Script" path="res://scripts/abilities/AbilityManager.gd" id="6_abil"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="7_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TutorialOverlay.tscn" id="8_tutui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TransitionOverlay.tscn" id="9_trans"]
+[ext_resource type="PackedScene" path="res://scenes/ui/BossIntroOverlay.tscn" id="15_boss"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MainMenu.tscn" id="10_mm"]
+[ext_resource type="PackedScene" path="res://scenes/ui/PauseMenu.tscn" id="11_pm"]
+[ext_resource type="PackedScene" path="res://scenes/ui/UpgradeScreen.tscn" id="12_us"]
+[ext_resource type="PackedScene" path="res://scenes/ui/GameOverScreen.tscn" id="13_go"]
+[ext_resource type="PackedScene" path="res://scenes/ui/VictoryScreen.tscn" id="14_vs"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_main")
+
+[node name="Arena" parent="." instance=ExtResource("2_arena")]
+
+[node name="RunManager" type="Node" parent="."]
+script = ExtResource("3_run")
+
+[node name="WaveManager" type="Node" parent="."]
+script = ExtResource("4_wave")
+
+[node name="TutorialManager" type="Node" parent="."]
+script = ExtResource("5_tut")
+
+[node name="AbilityManager" type="Node" parent="."]
+script = ExtResource("6_abil")
+
+[node name="HUD" parent="." instance=ExtResource("7_hud")]
+
+[node name="TutorialOverlay" parent="." instance=ExtResource("8_tutui")]
+
+[node name="TransitionOverlay" parent="." instance=ExtResource("9_trans")]
+
+[node name="BossIntroOverlay" parent="." instance=ExtResource("15_boss")]
+
+[node name="MainMenu" parent="." instance=ExtResource("10_mm")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("11_pm")]
+
+[node name="UpgradeScreen" parent="." instance=ExtResource("12_us")]
+
+[node name="GameOverScreen" parent="." instance=ExtResource("13_go")]
+
+[node name="VictoryScreen" parent="." instance=ExtResource("14_vs")]

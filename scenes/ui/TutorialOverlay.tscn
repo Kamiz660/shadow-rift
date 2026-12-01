@@ -1,0 +1,67 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/TutorialOverlay.gd" id="1_tut"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tut"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 10.0
+bg_color = Color(0.05, 0.08, 0.16, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.13, 0.83, 0.93, 0.85)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="TutorialOverlay" type="CanvasLayer"]
+layer = 15
+script = ExtResource("1_tut")
+
+[node name="Anchor" type="CenterContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 56.0
+offset_bottom = 134.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Anchor"]
+custom_minimum_size = Vector2(720, 64)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_tut")
+
+[node name="HBox" type="HBoxContainer" parent="Anchor/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TextBox" type="VBoxContainer" parent="Anchor/Panel/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="StepLabel" type="Label" parent="Anchor/Panel/HBox/TextBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.13, 0.83, 0.93, 1)
+theme_override_font_sizes/font_size = 12
+text = "STEP 1/4"
+
+[node name="DescLabel" type="Label" parent="Anchor/Panel/HBox/TextBox"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Move with WASD"
+autowrap_mode = 3
+
+[node name="SkipButton" type="Button" parent="Anchor/Panel/HBox"]
+custom_minimum_size = Vector2(86, 34)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Skip"
+
+[connection signal="pressed" from="Anchor/Panel/HBox/SkipButton" to="." method="_on_skip_pressed"]
