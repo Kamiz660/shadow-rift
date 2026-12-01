@@ -87,14 +87,14 @@ func _enter_step(next_step: Step) -> void:
 			_spawn_dummy()
 			GameEvents.tutorial_step_changed.emit(
 				true, 2, 4,
-				"STEP 2/4  •  ATTACK & BACKSTAB",
-				"Aim with Mouse & [Left Click] to throw daggers. Step close BEHIND the dummy to land a Backstab!"
+				"STEP 2/4  •  RIFLE, SLASH & BACKSTAB",
+				"[Left Click] fires your 6-shot Rifle (slashes up close to reload +2!). Slash or shoot BEHIND the dummy for Backstab!"
 			)
 		Step.SKILLS_MARK:
 			GameEvents.tutorial_step_changed.emit(
 				true, 3, 4,
-				"STEP 3/4  •  RIFT BLINK & HUNTER MARK",
-				"Press [Q] to stick a Rift Dagger & [Q] again to blink+spin, then press [E] (2 charges) to MARK the dummy!"
+				"STEP 3/4  •  DROPPED BLADE & HUNTER DART",
+				"Throw [Q] to drop a Rift Blade (press [Q] to blink+slide or walk its AoE to grab), then throw [E] Dart to MARK!"
 			)
 		Step.DASH_RESET:
 			if _dummy != null and is_instance_valid(_dummy) and _ability_manager != null:

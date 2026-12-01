@@ -183,6 +183,25 @@ text = "Show Backstab & Stab Cones"
 [node name="DebugConeCheck" type="CheckButton" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 
+[node name="DebugLevelLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Debug Jump to Level"
+
+[node name="DebugLevelRow" type="HBoxContainer" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid/DebugLevelRow"]
+custom_minimum_size = Vector2(174, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="JumpBtn" type="Button" parent="Center/Panel/VBox/DevGrid/DebugLevelRow"]
+custom_minimum_size = Vector2(58, 0)
+layout_mode = 2
+text = "Go"
+
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
 alignment = 1
@@ -214,6 +233,7 @@ text = "Main Menu"
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/ArenaStyleOption" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DmgNumCheck" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DebugConeCheck" to="." method="_on_dev_option_changed"]
+[connection signal="pressed" from="Center/Panel/VBox/DevGrid/DebugLevelRow/JumpBtn" to="." method="_on_jump_pressed"]
 [connection signal="pressed" from="Center/Panel/VBox/Buttons/ResumeButton" to="." method="_on_resume_pressed"]
 [connection signal="pressed" from="Center/Panel/VBox/Buttons/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="Center/Panel/VBox/Buttons/MenuButton" to="." method="_on_menu_pressed"]

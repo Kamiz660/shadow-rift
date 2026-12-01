@@ -1,50 +1,55 @@
 class_name RiftDaggerObject
 extends Area2D
 
-## Skill 1 (Rift Dagger) projectile that flies out, sticks into the first hit
-## enemy (following them) or sticks into the ground at max range/arena edge,
-## and exposes the blink destination when Skill 1 is pressed a second time.
+## Skill 1 (Q) Dropped Rift Blade:
+## - Starts fast and smoothly decelerates with distance so mid-flight teleports stay accurate.
+## - Lighter visual trail in flight, passes cleanly through enemies (light slice dmg).
+## - Drops onto the arena floor with a clear AoE perimeter ring indicating its collection radius.
+## - Collected via second [Q] press (teleport + inertia slide) OR walking over its AoE zone.
 
 signal expired_without_blink()
 
-enum State { FLYING, STUCK_ENEMY, STUCK_GROUND }
+enum State { FLYING, STUCK_GROUND }
 
 var state: State = State.FLYING
-var stuck_enemy: Node2D = null
+var stuck_enemy: Node2D = null # Kept as null unless set by external script; Q now drops to floor
 
 var _dir: Vector2 = Vector2.RIGHT
-var _speed: float = 1050.0
-var _max_range: float = 470.0
-var _stick_duration: float = 4.2
-var _damage: float = 16.0
+var _initial_speed: float = 1150.0
+var _min_speed: float = 140.0
+var _max_range: float = 440.0
+var _stick_duration: float = 5.5
+var _damage: float = 12.0
+var _aoe_radius: float = 85.0
 var _traveled: float = 0.0
 var _stick_remaining: float = 0.0
 var _pulse_time: float = 0.0
-var _local_offset: Vector2 = Vector2.ZERO
+var _pickup_arm_delay: float = 0.22
+var _hit_ids: Dictionary = {}
 
 var _player: Node2D = null
-var _mark_system: MarkSystem = null
-var _tether_line: Line2D = null
 var _flight_trail: Line2D = null
 var _trail_pts: PackedVector2Array = PackedVector2Array()
 var _glow_sprite: Sprite2D = null
-var _stick_burst: GPUParticles2D = null
+var _drop_burst: GPUParticles2D = null
 
 
 func launch(
 	dir: Vector2,
 	balance: BalanceConfig,
 	player: Node2D,
-	mark_system: MarkSystem,
-	damage: float
+	_mark_system: MarkSystem,
+	damage: float,
+	aoe_radius: float = 85.0
 ) -> void:
 	_dir = dir.normalized()
-	_speed = balance.rift_dagger_speed
+	_initial_speed = balance.rift_dagger_speed
+	_min_speed = balance.rift_dagger_min_speed
 	_max_range = balance.rift_dagger_max_range
 	_stick_duration = balance.rift_dagger_stick_duration
 	_damage = damage
+	_aoe_radius = aoe_radius
 	_player = player
-	_mark_system = mark_system
 	rotation = _dir.angle()
 	collision_layer = 1 << 3
 	collision_mask = 1 << 2
@@ -52,95 +57,81 @@ func launch(
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	_flight_trail = ProceduralTextures.create_tapered_trail(6.5, Color(0.13, 0.90, 0.98, 0.85), Color(0.55, 0.35, 0.97, 0.0), true)
+	# Lighter, cleaner trail in flight so it never obscures combat
+	_flight_trail = ProceduralTextures.create_tapered_trail(
+		3.2,
+		Color(0.22, 0.90, 0.98, 0.44),
+		Color(0.22, 0.90, 0.98, 0.0),
+		true
+	)
 	_flight_trail.top_level = true
 	_flight_trail.z_index = -1
 	add_child(_flight_trail)
-
-	_tether_line = ProceduralTextures.create_tapered_trail(3.2, Color(0.18, 0.92, 0.98, 0.55), Color(0.66, 0.33, 0.97, 0.16), true)
-	_tether_line.width_curve = null
-	_tether_line.top_level = true
-	_tether_line.visible = false
-	_tether_line.z_index = -1
-	add_child(_tether_line)
 
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow_sprite = Sprite2D.new()
 	_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(64)
 	_glow_sprite.material = add_mat
-	_glow_sprite.scale = Vector2(0.75, 0.75)
-	_glow_sprite.modulate = Color(0.15, 0.88, 0.98, 0.38)
+	_glow_sprite.scale = Vector2(0.58, 0.58)
+	_glow_sprite.modulate = Color(0.15, 0.88, 0.98, 0.28)
 	add_child(_glow_sprite)
 
-	_stick_burst = ProceduralTextures.create_burst_particles({
-		"amount": 16,
-		"lifetime": 0.35,
-		"min_speed": 45.0,
-		"max_speed": 145.0,
-		"color_start": Color(0.22, 0.94, 1.0, 0.95),
-		"color_end": Color(0.66, 0.33, 0.97, 0.0),
-		"min_scale": 0.28,
-		"max_scale": 0.65,
+	_drop_burst = ProceduralTextures.create_burst_particles({
+		"amount": 12,
+		"lifetime": 0.30,
+		"min_speed": 35.0,
+		"max_speed": 115.0,
+		"color_start": Color(0.28, 0.94, 1.0, 0.85),
+		"color_end": Color(0.22, 0.74, 0.97, 0.0),
+		"min_scale": 0.22,
+		"max_scale": 0.52,
 	})
-	add_child(_stick_burst)
+	add_child(_drop_burst)
+
+
+func can_collect_on_foot(player_pos: Vector2) -> bool:
+	if state != State.STUCK_GROUND or _pickup_arm_delay > 0.0:
+		return false
+	return player_pos.distance_to(global_position) <= _aoe_radius
 
 
 func _physics_process(delta: float) -> void:
 	_pulse_time += delta
+	_pickup_arm_delay = maxf(0.0, _pickup_arm_delay - delta)
 	match state:
 		State.FLYING:
-			var step := _speed * delta
+			var frac := clampf(_traveled / maxf(1.0, _max_range), 0.0, 1.0)
+			# Decelerate cleanly over flight so player can time mid-air Q accurately
+			var cur_speed := lerpf(_initial_speed, _min_speed, pow(frac, 0.68))
+			var step := cur_speed * delta
 			var next_pos := global_position + _dir * step
 			_traveled += step
 			if not GameConfig.ARENA_RECT.grow(-18.0).has_point(next_pos):
 				global_position = VectorUtils.clamp_to_rect(next_pos, GameConfig.ARENA_RECT, 22.0)
-				_enter_ground_stick()
+				_enter_ground_drop()
 			else:
 				global_position = next_pos
 				if _traveled >= _max_range:
-					_enter_ground_stick()
-		State.STUCK_ENEMY:
-			if stuck_enemy == null or not is_instance_valid(stuck_enemy) or (stuck_enemy.has_method("is_dead") and stuck_enemy.is_dead()):
-				stuck_enemy = null
-				state = State.STUCK_GROUND
-			else:
-				global_position = stuck_enemy.global_position + _local_offset
-			_tick_stick(delta)
+					_enter_ground_drop()
 		State.STUCK_GROUND:
 			_tick_stick(delta)
-	_update_visual_lines()
+	_update_flight_trail()
 	queue_redraw()
 
 
-func _update_visual_lines() -> void:
+func _update_flight_trail() -> void:
 	if state == State.FLYING:
 		var updated := PackedVector2Array([global_position])
-		for i in range(mini(_trail_pts.size(), 9)):
+		for i in range(mini(_trail_pts.size(), 5)):
 			updated.append(_trail_pts[i])
 		_trail_pts = updated
 		if _flight_trail != null:
 			_flight_trail.points = _trail_pts
 			_flight_trail.visible = true
-		if _tether_line != null:
-			_tether_line.visible = false
 	else:
 		if _flight_trail != null:
 			_flight_trail.visible = false
-		if _tether_line != null and _player != null and is_instance_valid(_player):
-			_tether_line.visible = true
-			var segs := 11
-			var a := global_position
-			var b := _player.global_position
-			var d := (b - a)
-			var perp := Vector2(-d.y, d.x).normalized() if d.length_squared() > 1.0 else Vector2.UP
-			var pts := PackedVector2Array()
-			for i in range(segs + 1):
-				var frac := float(i) / float(segs)
-				var base := a.lerp(b, frac)
-				var wave := sin(_pulse_time * 16.0 + float(i) * 0.95) * 4.5 * sin(PI * frac)
-				pts.append(base + perp * wave)
-			_tether_line.points = pts
 
 
 func _tick_stick(delta: float) -> void:
@@ -157,55 +148,65 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body.has_method("is_dead") and body.is_dead():
 		return
+	var bid := body.get_instance_id()
+	if _hit_ids.has(bid):
+		return
+	_hit_ids[bid] = true
 
-	state = State.STUCK_ENEMY
-	stuck_enemy = body
-	_local_offset = (global_position - body.global_position).limit_length(18.0)
-	_stick_remaining = _stick_duration
-
+	# Light pass-through slice without snagging; blade continues forward to drop point
 	DamageSystem.apply_hit(body, _damage, {"source": "rift_dagger", "hit_pos": global_position})
 	GameEvents.emit_vfx("hit", global_position, {"kind": "rift"})
-	GameEvents.emit_sfx("stab_hit")
-	if _stick_burst != null:
-		_stick_burst.restart()
-		_stick_burst.emitting = true
+	GameEvents.emit_sfx("stab_hit", 0.08)
 
 
-func _enter_ground_stick() -> void:
+func _enter_ground_drop() -> void:
 	state = State.STUCK_GROUND
 	_stick_remaining = _stick_duration
-	if _stick_burst != null:
-		_stick_burst.restart()
-		_stick_burst.emitting = true
+	_pickup_arm_delay = 0.16
+	# Settle cleanly at a crisp angled floor blade pose
+	rotation = -0.58
+	if _drop_burst != null:
+		_drop_burst.restart()
+		_drop_burst.emitting = true
 
 
 func get_blink_destination(behind_offset: float) -> Vector2:
 	if stuck_enemy != null and is_instance_valid(stuck_enemy):
 		var facing: Vector2 = stuck_enemy.facing_dir if "facing_dir" in stuck_enemy else _dir
-		var behind_dir := -facing.normalized()
-		return stuck_enemy.global_position + behind_dir * behind_offset
+		return stuck_enemy.global_position - facing.normalized() * behind_offset
 	return global_position
+
+
+func get_throw_direction() -> Vector2:
+	return _dir
 
 
 func _draw() -> void:
 	var ratio := 1.0 if state == State.FLYING else clampf(_stick_remaining / maxf(0.1, _stick_duration), 0.0, 1.0)
-	var pulse := 1.0 + 0.14 * sin(_pulse_time * 10.0)
+	var pulse := 1.0 + 0.04 * sin(_pulse_time * 7.5)
 
-	# Countdown & rotating rune ring when anchored
-	if state != State.FLYING:
-		var r_spin := _pulse_time * 2.2
-		draw_arc(Vector2.ZERO, 20.0 * pulse, -PI * 0.5, -PI * 0.5 + TAU * ratio, 24, Color("#22d3ee"), 2.4)
-		for i in range(3):
-			var a := r_spin + float(i) * (TAU / 3.0)
-			draw_arc(Vector2.ZERO, 26.5, a, a + 0.72, 10, Color(0.66, 0.33, 0.97, 0.75), 1.6)
+	# Clear AoE collection & slash radius indicator when dropped on floor (drawn unrotated in world space via inverse rot)
+	if state == State.STUCK_GROUND:
+		draw_set_transform(Vector2.ZERO, -rotation, Vector2.ONE)
+		draw_circle(Vector2.ZERO, _aoe_radius, Color(0.13, 0.85, 0.98, 0.055))
+		draw_arc(Vector2.ZERO, _aoe_radius * pulse, 0.0, TAU, 36, Color(0.18, 0.90, 1.0, 0.62), 1.8)
+		# Crisp timer arc directly around the dropped blade
+		draw_arc(Vector2.ZERO, 22.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 24, Color("#22d3ee"), 2.2)
+		draw_circle(Vector2(-2.0, 10.0), 10.0, Color(0.02, 0.04, 0.08, 0.45))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Glowing twin-edge Rift Dagger silhouette
-	var poly := PackedVector2Array([
-		Vector2(18.0, 0.0),
-		Vector2(-5.5, -7.0),
-		Vector2(-2.0, 0.0),
-		Vector2(-5.5, 7.0),
+	# Distinct dropped spectral katana/shortblade look (wide steel/cyan fuller + crossguard + pommel)
+	var blade := PackedVector2Array([
+		Vector2(21.0, -1.5),
+		Vector2(13.0, -5.5),
+		Vector2(-10.0, -4.5),
+		Vector2(-10.0, 4.5),
+		Vector2(14.0, 3.5),
 	])
-	draw_colored_polygon(poly, Color("#22d3ee"))
-	draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE, 1.4)
-	draw_line(Vector2(-2.0, 0.0), Vector2(14.0, 0.0), Color("#f8fafc"), 1.6)
+	draw_colored_polygon(blade, Color("#0f283b") if state == State.STUCK_GROUND else Color("#164e63"))
+	draw_polyline(blade + PackedVector2Array([blade[0]]), Color("#22d3ee"), 1.8)
+	draw_line(Vector2(-8.0, -0.5), Vector2(18.0, -0.8), Color("#f8fafc"), 2.2)
+	# Crossguard & hilt pommel
+	draw_rect(Rect2(Vector2(-13.0, -8.0), Vector2(3.5, 16.0)), Color("#38bdf8"))
+	draw_rect(Rect2(Vector2(-21.0, -2.2), Vector2(8.0, 4.4)), Color("#1e293b"))
+	draw_circle(Vector2(-21.0, 0.0), 2.8, Color("#22d3ee"))

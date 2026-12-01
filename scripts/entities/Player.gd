@@ -15,6 +15,8 @@ var enemy_provider: Callable
 
 var max_health: float = 100.0
 var current_health: float = 100.0
+var max_ammo: int = 6
+var ammo: int = 6
 var facing_dir: Vector2 = Vector2.RIGHT
 
 var _attack_timer: float = 0.0
@@ -23,6 +25,9 @@ var _hit_flash_timer: float = 0.0
 var _dash_empower_timer: float = 0.0
 var _dash_empower_duration: float = 2.5
 var _dash_empower_mult: float = 1.0
+var _impulse_vel: Vector2 = Vector2.ZERO
+var _impulse_timer: float = 0.0
+var _impulse_duration: float = 0.1
 var _is_dead: bool = false
 var _controls_enabled: bool = true
 
@@ -50,14 +55,40 @@ func initialize(
 
 	max_health = balance.player_max_health + (upgrade_manager.max_health_bonus if upgrade_manager else 0.0)
 	current_health = max_health
+	max_ammo = maxi(1, balance.rifle_max_ammo)
+	ammo = max_ammo
 	_is_dead = false
 	_attack_timer = 0.0
 	_iframe_timer = 0.0
 	_hit_flash_timer = 0.0
 	_dash_empower_timer = 0.0
 	_dash_empower_mult = 1.0
+	_impulse_vel = Vector2.ZERO
+	_impulse_timer = 0.0
 	GameEvents.dash_empower_changed.emit(false, 0.0, 1.0)
+	GameEvents.ammo_changed.emit(ammo, max_ammo)
 	GameEvents.player_healed.emit(current_health, max_health)
+
+
+func add_ammo(amount: int) -> void:
+	if amount <= 0:
+		return
+	var prev := ammo
+	ammo = clampi(ammo + amount, 0, max_ammo)
+	if ammo != prev and not Engine.is_editor_hint():
+		GameEvents.ammo_changed.emit(ammo, max_ammo)
+
+
+func refill_ammo_full() -> void:
+	ammo = max_ammo
+	if not Engine.is_editor_hint():
+		GameEvents.ammo_changed.emit(ammo, max_ammo)
+
+
+func apply_impulse(vel: Vector2, duration: float) -> void:
+	_impulse_vel = vel
+	_impulse_duration = maxf(0.02, duration)
+	_impulse_timer = _impulse_duration
 
 
 func play_rebirth() -> void:
@@ -109,12 +140,19 @@ func _physics_process(delta: float) -> void:
 
 	var is_dashing := ability_manager != null and ability_manager.shadow_dash.is_dashing
 	var is_storm := ability_manager != null and ability_manager.blade_storm.is_active
+	if _impulse_timer > 0.0:
+		_impulse_timer = maxf(0.0, _impulse_timer - delta)
+		if _impulse_timer <= 0.0:
+			_impulse_vel = Vector2.ZERO
+
 	if not is_dashing:
 		var move_input := Vector2.ZERO
 		if _controls_enabled:
 			move_input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		var speed := balance.player_move_speed + (upgrade_manager.move_speed_bonus if upgrade_manager else 0.0)
-		velocity = MovementSystem.compute_walk_velocity(move_input, speed)
+		var walk_vel := MovementSystem.compute_walk_velocity(move_input, speed)
+		var imp_factor := (_impulse_timer / maxf(0.01, _impulse_duration)) if _impulse_timer > 0.0 else 0.0
+		velocity = walk_vel + _impulse_vel * imp_factor
 		move_and_slide()
 		MovementSystem.clamp_body_to_arena(self)
 
@@ -148,15 +186,24 @@ func _handle_combat_inputs(aim_pos: Vector2) -> void:
 
 
 func _fire_normal_attack(aim_pos: Vector2) -> void:
-	if projectile_parent == null:
-		return
 	var atk_speed := upgrade_manager.attack_speed_mult if upgrade_manager else 1.0
 	_attack_timer = balance.normal_attack_interval / maxf(0.25, atk_speed)
+	var dir := VectorUtils.safe_direction(global_position, aim_pos, facing_dir)
+
+	var enemies: Array = enemy_provider.call() if enemy_provider.is_valid() else []
+	var nearby := CollisionSystem.find_enemies_in_radius(enemies, global_position, balance.melee_slash_range)
+	if not nearby.is_empty() or ammo <= 0:
+		_perform_melee_slash(dir, enemies)
+		return
+
+	if projectile_parent == null:
+		return
+	ammo = maxi(0, ammo - 1)
+	GameEvents.ammo_changed.emit(ammo, max_ammo)
 
 	var empower_mult := consume_dash_empower()
-	var dir := VectorUtils.safe_direction(global_position, aim_pos, facing_dir)
 	var proj: Projectile = PROJECTILE_SCENE.instantiate()
-	proj.global_position = global_position + dir * 18.0
+	proj.global_position = global_position + dir * 24.0
 	projectile_parent.add_child(proj)
 	proj.configure({
 		"direction": dir,
@@ -170,13 +217,79 @@ func _fire_normal_attack(aim_pos: Vector2) -> void:
 		"mark_system": ability_manager.mark_system if ability_manager else null,
 		"upgrade_manager": upgrade_manager,
 		"dash_empower_mult": empower_mult,
-		"color": Color("#fef08a") if empower_mult > 1.01 else Color("#e2e8f0"),
+		"color": Color("#fde047") if empower_mult > 1.01 else Color("#f8fafc"),
 		"trail_color": Color("#a855f7") if empower_mult > 1.01 else Color("#38bdf8"),
 	})
 	GameEvents.player_shot_fired.emit("normal")
-	GameEvents.emit_sfx("attack_throw", 0.09)
+	GameEvents.emit_sfx("attack_throw", 0.08)
+	GameEvents.emit_shake(2.2, 0.06)
+	apply_impulse(-dir * balance.rifle_recoil_kick, 0.085)
 	if _visuals != null:
-		_visuals.trigger_attack_squash()
+		_visuals.trigger_rifle_recoil()
+
+
+func _perform_melee_slash(dir: Vector2, enemies: Array) -> void:
+	var empower_mult := consume_dash_empower()
+	var dmg_mult := upgrade_manager.damage_mult if upgrade_manager else 1.0
+	var bs_bonus := upgrade_manager.backstab_bonus_mult if upgrade_manager else 1.0
+	var any_hit := false
+	var any_backstab := false
+	var hit_count := 0
+
+	for enemy in enemies:
+		if enemy == null or not is_instance_valid(enemy) or not (enemy is Node2D):
+			continue
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var enemy_pos := (enemy as Node2D).global_position
+		var hurt_r := float(enemy.get_hurt_radius()) if enemy.has_method("get_hurt_radius") else 18.0
+		if not CollisionSystem.is_target_in_cone(global_position, dir, balance.melee_slash_range, balance.melee_slash_arc_deg, enemy_pos, hurt_r):
+			continue
+		var enemy_facing: Vector2 = enemy.facing_dir if "facing_dir" in enemy else Vector2.RIGHT
+		var hit_info := DamageSystem.compute_normal_attack(
+			balance,
+			global_position,
+			enemy_pos,
+			enemy_facing,
+			dmg_mult,
+			bs_bonus,
+			empower_mult
+		)
+		var is_bs := bool(hit_info["is_backstab"])
+		DamageSystem.apply_hit(enemy, float(hit_info["amount"]), {
+			"source": "melee_slash",
+			"is_stab": true,
+			"is_backstab": is_bs,
+			"is_empowered": empower_mult > 1.01,
+			"hit_pos": enemy_pos,
+		})
+		any_hit = true
+		hit_count += 1
+		if is_bs:
+			any_backstab = true
+		GameEvents.emit_vfx("backstab_crit" if is_bs else "hit", enemy_pos, {"dir": dir, "kind": "stab"})
+
+	if hit_count > 0:
+		add_ammo(hit_count * balance.rifle_reload_per_melee_hit)
+		GameEvents.emit_sfx("backstab_crit" if any_backstab else "stab_hit", 0.06)
+		GameEvents.emit_shake(5.0 if any_backstab else 3.2, 0.11)
+	else:
+		GameEvents.emit_sfx("attack_throw", 0.14)
+
+	GameEvents.player_shot_fired.emit("melee")
+	if any_hit:
+		GameEvents.player_shot_landed.emit("melee")
+
+	GameEvents.emit_vfx("melee_slash", global_position, {
+		"dir": dir,
+		"radius": balance.melee_slash_range,
+		"arc_deg": balance.melee_slash_arc_deg,
+		"crit": any_backstab,
+		"empowered": empower_mult > 1.01,
+	})
+	apply_impulse(dir * 105.0, 0.09)
+	if _visuals != null:
+		_visuals.trigger_melee_swing()
 
 
 func grant_dash_empower(duration: float, mult: float) -> void:

@@ -116,15 +116,17 @@ func test_dash_through_marked_enemy_pops_mark_and_resets_dash_cd() -> void:
 
 
 func test_central_balance_pacing_and_hud_clearance() -> void:
-	var cfg := ResourceLoader.load("res://resources/balance/default_balance.tres") as BalanceConfig
+	var cfg := ResourceLoader.load("res://resources/balance/default_balance.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as BalanceConfig
 	assert_true(cfg != null, "default_balance.tres must load cleanly")
-	# Deliberate pacing invariants: abilities stay faster & higher-impact than basic spam
+	assert_eq(cfg.rifle_max_ammo, 6, "Rifle magazine must hold 6 bullets")
 	assert_true(cfg.normal_attack_interval >= 0.4, "Basic attack interval should prevent spam dominance")
-	assert_gt(cfg.rift_dagger_speed, cfg.normal_projectile_speed, "Rift Dagger should stay snappier than basic throws")
-	assert_gt(cfg.hunter_dagger_speed, cfg.normal_projectile_speed, "Hunter Dagger should stay snappier than basic throws")
+	assert_gt(cfg.rift_dagger_speed, cfg.normal_projectile_speed, "Initial Q launch should outpace Rifle tracer before decelerating")
+	assert_gt(cfg.hunter_dagger_speed, cfg.normal_projectile_speed, "E Hunter Dart should stay snappier than basic shots")
 	assert_gt(cfg.mark_pop_burst_damage, cfg.normal_attack_damage * 2.0, "Mark pop combo should reward ability chains")
-	assert_true(cfg.ranged_shooter_projectile_speed < 340.0, "Enemy projectiles should remain readable/dodgeable")
-	assert_true(cfg.rift_dagger_cooldown < cfg.dash_cooldown, "Q Rift Dagger should have faster CD than Shadow Dash")
+	assert_true(cfg.melee_hunter_speed > cfg.ranged_shooter_speed, "Melee hunters should move faster than ranged archers")
+	assert_true(cfg.sniper_lock_duration >= 0.35 and cfg.sniper_bolt_speed >= 800.0, "Archer sniper must lock briefly before firing a fast bolt")
+	assert_true(cfg.rift_spin_radius <= 95.0, "Q collection AoE should stay tuned tighter")
+	assert_true(cfg.rift_dagger_cooldown < cfg.dash_cooldown, "Q Rift Blade should have faster CD than Shadow Dash")
 	assert_true(GameConfig.ARENA_RECT.end.y <= 550.0, "Bottom HUD must sit cleanly below arena bounds")
 
 
@@ -177,6 +179,41 @@ func test_rift_dagger_blink_spins_without_marking() -> void:
 
 	assert_false(ms.is_marked(enemy), "Q Rift Dagger retrieval spin MUST NOT mark enemies")
 	assert_true(enemy.current_health < 100.0, "Q Rift Dagger arrival spin must deal surrounding damage")
+
+
+func test_rift_blade_walk_pickup_and_rifle_ammo() -> void:
+	var bal := _make_balance()
+	var ms := MarkSystem.new()
+	var cds := CooldownSystem.new()
+	var upg := UpgradeManager.new()
+	var p := Node2D.new()
+	p.global_position = Vector2(510, 300)
+	track(p)
+
+	var rift := RiftDagger.new()
+	track(rift)
+	var blade := RiftDaggerObject.new()
+	blade.global_position = Vector2(500, 300)
+	blade.state = RiftDaggerObject.State.STUCK_GROUND
+	blade._aoe_radius = bal.rift_spin_radius
+	blade._pickup_arm_delay = 0.0
+	blade._stick_remaining = 3.0
+	track(blade)
+
+	rift.setup(bal, p, cds, ms, upg, func() -> Array: return [], null)
+	rift.active_dagger = blade
+	rift.tick(0.016)
+	assert_eq(rift.active_dagger, null, "Walking into dropped Q blade AoE zone must collect it")
+	assert_true(cds.get_remaining("skill_1") < bal.rift_dagger_cooldown * 0.65, "Walk-over collection must refund 40% cooldown")
+
+	var player := Player.new()
+	player.max_ammo = 6
+	player.ammo = 2
+	track(player)
+	player.add_ammo(3)
+	assert_eq(player.ammo, 5, "Dash/melee ammo refill adds cleanly")
+	player.add_ammo(4)
+	assert_eq(player.ammo, 6, "Ammo must cap cleanly at 6")
 
 
 func test_run_metrics_accuracy_peak_dps_and_threat_skulls() -> void:

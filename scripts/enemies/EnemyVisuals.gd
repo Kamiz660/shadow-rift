@@ -91,6 +91,12 @@ func _process(delta: float) -> void:
 		_body_mat.set_shader_parameter("flash_amount", flash)
 		_body_mat.set_shader_parameter("dissolve_amount", _dissolve_progress if _is_dissolving else 0.0)
 	if _body_layer != null:
+		var j_h := 0.0
+		if _enemy != null and not _enemy.telegraph_data.is_empty():
+			j_h = float(_enemy.telegraph_data.get("jump_height", 0.0))
+		_body_layer.position.y = -j_h * 20.0
+		var j_s := 1.0 + j_h * 0.16
+		_body_layer.scale = Vector2(j_s, j_s) if not _is_dissolving else _body_layer.scale
 		_body_layer.queue_redraw()
 	queue_redraw()
 
@@ -119,54 +125,75 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, 34.0, 0.0, TAU, 36, Color(0.13, 0.83, 0.93, 0.35), 1.6)
 
 
+func _get_telegraph_color() -> Color:
+	if _enemy == null:
+		return Color("#fb7185")
+	match _enemy.archetype:
+		"melee_hunter":
+			return Color("#fb7185")
+		"ranged_shooter":
+			return Color("#f472b6")
+		"void_cleaver":
+			return Color("#f43f5e")
+		"heavy_guardian":
+			return Color("#fbbf24") if _enemy.is_boss else Color("#f97316")
+		_:
+			return Color("#fb7185")
+
+
 func _draw_telegraph() -> void:
 	var td := _enemy.telegraph_data
 	if td.is_empty():
 		return
 	var p := clampf(float(td.get("progress", 0.0)), 0.0, 1.0)
 	var t_type := str(td.get("type", ""))
+	var base_col := _get_telegraph_color()
+	var off: Vector2 = td.get("origin_offset", Vector2.ZERO)
+
 	if t_type == "circle":
 		var r := float(td.get("radius", 120.0))
-		draw_circle(Vector2.ZERO, r, Color(0.96, 0.14, 0.25, 0.14))
-		draw_circle(Vector2.ZERO, r * p, Color(0.96, 0.14, 0.25, 0.26))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color(1.0, 0.25, 0.35, 0.90), 2.5)
-		draw_arc(Vector2.ZERO, r * p, 0.0, TAU, 40, Color(1.0, 0.55, 0.62, 0.72), 1.6)
+		# Ultra-clean transparent floor wash + sharp border & thin expanding timing ring (keeps hero 100% readable)
+		draw_circle(off, r, Color(base_col.r, base_col.g, base_col.b, 0.045))
+		draw_arc(off, r, 0.0, TAU, 48, Color(base_col.r, base_col.g, base_col.b, 0.88), 2.4)
+		draw_arc(off, r * p, 0.0, TAU, 40, Color(base_col.r, base_col.g, base_col.b, 0.72), 1.8)
 	elif t_type == "line":
 		var dir: Vector2 = (td.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		var length := float(td.get("length", 200.0))
 		var width := float(td.get("width", 24.0))
+		var locked := bool(td.get("locked", false))
 		var perp := dir.orthogonal() * (width * 0.5)
 		var rect_pts := PackedVector2Array([
-			perp,
-			dir * length + perp,
-			dir * length - perp,
-			-perp,
+			off + perp,
+			off + dir * length + perp,
+			off + dir * length - perp,
+			off - perp,
 		])
-		draw_colored_polygon(rect_pts, Color(0.96, 0.14, 0.25, 0.16 + 0.18 * p))
-		draw_line(Vector2.ZERO, dir * (length * p), Color(1.0, 0.35, 0.45, 0.95), 2.8)
-		draw_polyline(rect_pts + PackedVector2Array([rect_pts[0]]), Color(1.0, 0.25, 0.35, 0.75), 1.7)
+		var wash_a := 0.09 if locked else 0.05
+		var edge_col := Color("#fff1f2") if (locked and sin(_pulse_time * 32.0) > 0.0) else base_col
+		draw_colored_polygon(rect_pts, Color(base_col.r, base_col.g, base_col.b, wash_a))
+		draw_polyline(rect_pts + PackedVector2Array([rect_pts[0]]), Color(edge_col.r, edge_col.g, edge_col.b, 0.85 if locked else 0.68), 2.0 if locked else 1.5)
+		draw_line(off, off + dir * (length * p), Color(edge_col.r, edge_col.g, edge_col.b, 0.92), 2.4 if locked else 1.9)
 	elif t_type == "arc":
 		var dir: Vector2 = (td.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		var r := float(td.get("radius", 165.0))
 		var half_rad := deg_to_rad(float(td.get("angle_deg", 128.0))) * 0.5
 		var base_ang := dir.angle()
 		var segs := 24
-		var sector := PackedVector2Array([Vector2.ZERO])
-		var inner_sector := PackedVector2Array([Vector2.ZERO])
+		var sector := PackedVector2Array([off])
 		for i in range(segs + 1):
 			var a := base_ang - half_rad + (2.0 * half_rad) * (float(i) / float(segs))
-			var pt := Vector2.RIGHT.rotated(a)
-			sector.append(pt * r)
-			inner_sector.append(pt * (r * p))
-		draw_colored_polygon(sector, Color(0.96, 0.14, 0.25, 0.14))
-		draw_colored_polygon(inner_sector, Color(0.96, 0.18, 0.28, 0.24))
-		draw_polyline(sector + PackedVector2Array([Vector2.ZERO]), Color(1.0, 0.25, 0.38, 0.85), 2.0)
-		draw_arc(Vector2.ZERO, r * p, base_ang - half_rad, base_ang + half_rad, segs, Color(1.0, 0.60, 0.65, 0.82), 2.2)
+			sector.append(off + Vector2.RIGHT.rotated(a) * r)
+		if off.length_squared() > 9.0:
+			draw_line(Vector2.ZERO, off, Color(base_col.r, base_col.g, base_col.b, 0.65), 1.8)
+			draw_circle(off, 4.0, Color(base_col.r, base_col.g, base_col.b, 0.8))
+		draw_colored_polygon(sector, Color(base_col.r, base_col.g, base_col.b, 0.055))
+		draw_polyline(sector + PackedVector2Array([off]), Color(base_col.r, base_col.g, base_col.b, 0.86), 2.1)
+		draw_arc(off, r * p, base_ang - half_rad, base_ang + half_rad, segs, Color(base_col.r, base_col.g, base_col.b, 0.78), 2.0)
 	elif t_type == "summon":
 		var r := float(td.get("radius", 92.0))
-		draw_circle(Vector2.ZERO, r, Color(0.66, 0.25, 0.96, 0.14))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(0.75, 0.45, 1.0, 0.85), 2.4)
-		draw_arc(Vector2.ZERO, r * p, _pulse_time * 3.0, _pulse_time * 3.0 + PI * 1.4, 24, Color(0.98, 0.75, 0.14, 0.9), 2.6)
+		draw_circle(Vector2.ZERO, r, Color(0.66, 0.25, 0.96, 0.055))
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(0.75, 0.45, 1.0, 0.85), 2.2)
+		draw_arc(Vector2.ZERO, r * p, _pulse_time * 3.0, _pulse_time * 3.0 + PI * 1.4, 24, Color(0.98, 0.75, 0.14, 0.9), 2.4)
 
 
 func _draw_debug_backstab_cone() -> void:

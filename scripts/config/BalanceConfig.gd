@@ -12,29 +12,39 @@ extends Resource
 @export var rebirth_duration: float = 1.35
 
 @export_group("Normal Attack & Backstab")
-@export var normal_attack_damage: float = 9.0
-@export var normal_attack_interval: float = 0.88
-@export var normal_projectile_speed: float = 350.0
-@export var normal_projectile_range: float = 520.0
-@export var normal_projectile_size_scale: float = 1.6
-@export var normal_stab_range: float = 160.0
-@export var normal_stab_multiplier: float = 1.45
+@export var normal_attack_damage: float = 11.0
+@export var normal_attack_interval: float = 0.50
+@export var normal_projectile_speed: float = 580.0
+@export var normal_projectile_range: float = 560.0
+@export var normal_projectile_size_scale: float = 1.0
+@export var normal_stab_range: float = 130.0
+@export var normal_stab_multiplier: float = 1.55
 @export var backstab_multiplier: float = 3.0
 @export var backstab_cone_angle_deg: float = 125.0
+@export var rifle_max_ammo: int = 6
+@export var rifle_reload_per_melee_hit: int = 2
+@export var rifle_reload_per_dash_hit: int = 3
+@export var rifle_recoil_kick: float = 140.0
+@export var melee_slash_range: float = 130.0
+@export var melee_slash_arc_deg: float = 135.0
 
 @export_group("Skill 1 - Rift Dagger")
-@export var rift_dagger_speed: float = 780.0
-@export var rift_dagger_max_range: float = 500.0
-@export var rift_dagger_stick_duration: float = 5.2
-@export var rift_dagger_cooldown: float = 2.1
-@export var rift_dagger_damage: float = 16.0
+@export var rift_dagger_speed: float = 1150.0
+@export var rift_dagger_min_speed: float = 140.0
+@export var rift_dagger_max_range: float = 440.0
+@export var rift_dagger_stick_duration: float = 5.5
+@export var rift_dagger_cooldown: float = 2.2
+@export var rift_dagger_damage: float = 12.0
 @export var rift_blink_behind_offset: float = 52.0
 @export var rift_blink_mark_radius: float = 115.0
-@export var rift_spin_radius: float = 120.0
-@export var rift_spin_damage: float = 28.0
+@export var rift_spin_radius: float = 85.0
+@export var rift_spin_damage: float = 20.0
+@export var rift_pickup_cooldown_refund: float = 0.40
+@export var rift_teleport_slide_speed: float = 260.0
+@export var rift_teleport_slide_duration: float = 0.16
 
 @export_group("Skill 2 - Hunter Dagger")
-@export var hunter_dagger_speed: float = 680.0
+@export var hunter_dagger_speed: float = 840.0
 @export var hunter_dagger_max_range: float = 950.0
 @export var hunter_dagger_cooldown: float = 3.0
 @export var hunter_dagger_max_charges: int = 2
@@ -72,7 +82,7 @@ extends Resource
 
 @export_group("Enemies - MeleeHunter")
 @export var melee_hunter_hp: float = 55.0
-@export var melee_hunter_speed: float = 170.0
+@export var melee_hunter_speed: float = 142.0
 @export var melee_hunter_damage: float = 14.0
 @export var melee_hunter_turn_speed: float = 3.0
 @export var melee_hunter_attack_cooldown: float = 1.9
@@ -81,17 +91,25 @@ extends Resource
 @export var melee_hunter_lunge_duration: float = 0.27
 @export var melee_hunter_lunge_range: float = 205.0
 @export var melee_hunter_recover_duration: float = 0.62
+@export var melee_hunter_gap_dash_cooldown: float = 3.2
+@export var melee_hunter_gap_dash_speed: float = 390.0
 
 @export_group("Enemies - RangedShooter")
 @export var ranged_shooter_hp: float = 46.0
-@export var ranged_shooter_speed: float = 120.0
+@export var ranged_shooter_speed: float = 54.0
 @export var ranged_shooter_damage: float = 13.0
 @export var ranged_shooter_turn_speed: float = 2.6
-@export var ranged_shooter_attack_cooldown: float = 2.4
+@export var ranged_shooter_attack_cooldown: float = 2.6
 @export var ranged_shooter_telegraph_duration: float = 0.85
 @export var ranged_shooter_projectile_speed: float = 295.0
-@export var ranged_shooter_preferred_range: float = 370.0
-@export var ranged_shooter_recover_duration: float = 0.60
+@export var ranged_shooter_preferred_range: float = 430.0
+@export var ranged_shooter_reposition_min_range: float = 225.0
+@export var ranged_shooter_recover_duration: float = 0.75
+@export var sniper_track_duration: float = 0.95
+@export var sniper_lock_duration: float = 0.42
+@export var sniper_bolt_speed: float = 960.0
+@export var sniper_bolt_radius: float = 12.0
+@export var sniper_damage: float = 26.0
 
 @export_group("Enemies - HeavyGuardian")
 @export var heavy_guardian_hp: float = 195.0
@@ -107,7 +125,7 @@ extends Resource
 
 @export_group("Enemies - VoidCleaver")
 @export var void_cleaver_hp: float = 105.0
-@export var void_cleaver_speed: float = 78.0
+@export var void_cleaver_speed: float = 88.0
 @export var void_cleaver_damage: float = 28.0
 @export var void_cleaver_turn_speed: float = 1.35
 @export var void_cleaver_attack_cooldown: float = 2.6
@@ -115,6 +133,7 @@ extends Resource
 @export var void_cleaver_cleave_radius: float = 165.0
 @export var void_cleaver_cleave_angle_deg: float = 128.0
 @export var void_cleaver_recover_duration: float = 1.20
+@export var void_cleaver_jump_speed: float = 310.0
 
 @export_group("Pickups, Pacing & Economy")
 @export var area_intro_breather: float = 1.25

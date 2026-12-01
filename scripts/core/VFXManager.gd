@@ -7,6 +7,7 @@ extends Node2D
 const EFFECT_SCENES := {
 	"teleport": preload("res://scenes/effects/TeleportEffect.tscn"),
 	"rift_spin": preload("res://scenes/effects/RiftSpinEffect.tscn"),
+	"melee_slash": preload("res://scenes/effects/MeleeSlashEffect.tscn"),
 	"dash": preload("res://scenes/effects/DashEffect.tscn"),
 	"hit": preload("res://scenes/effects/HitEffect.tscn"),
 	"backstab_crit": preload("res://scenes/effects/BackstabCritEffect.tscn"),

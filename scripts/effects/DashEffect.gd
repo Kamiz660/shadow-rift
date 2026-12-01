@@ -1,96 +1,129 @@
 extends Node2D
 
-## Shadow Dash ribbon effect combining tapered Line2D slipstream,
-## layered silhouette afterimages, and GPUParticles2D wake streaks.
-## Escalates intensity when chaining E-Mark Dash resets.
+## Clean behind-only Shadow Dash vector line effect.
+## Renders strictly between start_pos -> current/end_pos (never projects in front
+## of the player or past walls), so chained dashes draw sharp glowing lines across the map.
 
 var _elapsed: float = 0.0
-var _duration: float = 0.44
-var _dir: Vector2 = Vector2.RIGHT
+var _duration: float = 0.72
+var _fade_started: bool = false
+var _dash_id: int = -1
+var _start_pos: Vector2 = Vector2.ZERO
+var _end_pos: Vector2 = Vector2.ZERO
 var _is_reset: bool = false
 var _chain: int = 0
-var _ribbon: Line2D = null
-var _secondary_ribbon: Line2D = null
+var _dir: Vector2 = Vector2.RIGHT
+
+var _glow_line: Line2D = null
+var _core_line: Line2D = null
 
 
 func configure(params: Dictionary) -> void:
+	_start_pos = params.get("start", global_position)
+	_end_pos = params.get("end", _start_pos)
 	_dir = (params.get("dir", Vector2.RIGHT) as Vector2).normalized()
+	_dash_id = int(params.get("dash_id", -1))
 	_is_reset = bool(params.get("is_reset", false))
 	_chain = int(params.get("chain", 0))
-	_duration = 0.56 if _is_reset else 0.44
+	global_position = _start_pos
 
-	var primary_col := Color(0.75, 0.45, 1.0, 0.92) if _is_reset else Color(0.22, 0.88, 0.98, 0.85)
-	var end_col := Color(0.98, 0.75, 0.14, 0.0) if (_is_reset or _chain >= 2) else Color(0.45, 0.36, 0.96, 0.0)
-	var len_reach := 215.0 if _is_reset else 175.0
+	if not GameEvents.dash_trail_updated.is_connected(_on_dash_trail_updated):
+		GameEvents.dash_trail_updated.connect(_on_dash_trail_updated)
 
-	_ribbon = ProceduralTextures.create_tapered_trail(
-		18.0 if _is_reset else 14.0,
-		primary_col,
-		end_col,
-		true
-	)
-	_ribbon.points = PackedVector2Array([_dir * len_reach, _dir * (len_reach * 0.52), Vector2.ZERO])
-	add_child(_ribbon)
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
-	var perp := _dir.orthogonal() * 7.5
-	_secondary_ribbon = ProceduralTextures.create_tapered_trail(
-		6.0,
-		Color(0.65, 0.95, 1.0, 0.6),
-		Color(0.66, 0.33, 0.97, 0.0),
-		true
-	)
-	_secondary_ribbon.points = PackedVector2Array([_dir * len_reach + perp, _dir * (len_reach * 0.45) - perp, Vector2.ZERO])
-	add_child(_secondary_ribbon)
+	_glow_line = Line2D.new()
+	_glow_line.width = 11.0
+	_glow_line.material = add_mat
+	_glow_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_glow_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(_glow_line)
 
-	var wake := ProceduralTextures.create_burst_particles({
-		"amount": 30 if _is_reset else 22,
-		"lifetime": 0.40,
-		"direction": -_dir,
-		"spread": 38.0,
-		"min_speed": 75.0,
-		"max_speed": 225.0 if _is_reset else 185.0,
-		"color_start": primary_col,
-		"color_end": end_col,
-		"min_scale": 0.35,
-		"max_scale": 0.85 if _is_reset else 0.70,
-	})
-	wake.position = _dir * 75.0
-	add_child(wake)
-	wake.emitting = true
+	_core_line = Line2D.new()
+	_core_line.width = 3.2
+	_core_line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_core_line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(_core_line)
+
+	_refresh_line_colors()
+	_sync_line_points()
+
+
+func _on_dash_trail_updated(dash_id: int, end_pos: Vector2, is_reset: bool, chain: int, finished: bool) -> void:
+	if dash_id != _dash_id:
+		return
+	_end_pos = end_pos
+	if _end_pos.distance_squared_to(_start_pos) > 4.0:
+		_dir = (_end_pos - _start_pos).normalized()
+	_is_reset = is_reset or _is_reset
+	_chain = maxi(_chain, chain)
+	if finished:
+		_fade_started = true
+	_refresh_line_colors()
+	_sync_line_points()
+
+
+func _refresh_line_colors() -> void:
+	var core_col := Color("#e0f2fe")
+	var glow_col := Color(0.18, 0.85, 0.98, 0.48)
+	if _is_reset:
+		core_col = Color("#fef08a") if _chain >= 2 else Color("#f5d0fe")
+		glow_col = Color(0.75, 0.38, 0.98, 0.56)
+	if _core_line != null:
+		_core_line.default_color = core_col
+	if _glow_line != null:
+		_glow_line.default_color = glow_col
+
+
+func _sync_line_points() -> void:
+	var local_end := _end_pos - _start_pos
+	var pts := PackedVector2Array([Vector2.ZERO, local_end])
+	if _core_line != null:
+		_core_line.points = pts
+	if _glow_line != null:
+		_glow_line.points = pts
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	_elapsed += delta
+	if not _fade_started and _elapsed > 0.35:
+		_fade_started = true
+	if _fade_started:
+		_elapsed += delta
+	else:
+		_elapsed += delta * 0.25
+
 	var a := clampf(1.0 - (_elapsed / _duration), 0.0, 1.0)
-	if _ribbon != null:
-		_ribbon.modulate.a = a
-	if _secondary_ribbon != null:
-		_secondary_ribbon.modulate.a = a * 0.85
+	if _core_line != null:
+		_core_line.modulate.a = a
+	if _glow_line != null:
+		_glow_line.modulate.a = a
 	queue_redraw()
 	if _elapsed >= _duration:
 		queue_free()
 
 
 func _draw() -> void:
-	var p := clampf(_elapsed / _duration, 0.0, 1.0)
-	var base_alpha := (1.0 - p * p) * (0.92 if _is_reset else 0.82)
-	var ang := _dir.angle()
-	var afterimage_count := 5 if (_is_reset or _chain >= 1) else 4
-	var body_col := Color(0.68, 0.38, 0.98) if _is_reset else Color(0.24, 0.68, 0.98)
-	var rim_col := Color("#fde047") if (_is_reset and _chain >= 2) else (Color("#e879f9") if _is_reset else Color("#67e8f9"))
+	var local_end := _end_pos - _start_pos
+	var dist := local_end.length()
+	if dist < 2.0:
+		return
+	var a := clampf(1.0 - (_elapsed / _duration), 0.0, 1.0)
+	var line_col := Color("#e879f9") if _is_reset else Color("#22d3ee")
 
-	for i in range(afterimage_count):
-		var offset := _dir * (float(i) * (36.0 if not _is_reset else 42.0))
-		var fade := base_alpha * (1.0 - float(i) * (0.16 if _is_reset else 0.20))
-		var ghost := PackedVector2Array([
-			offset + Vector2(18.0, 0.0).rotated(ang),
-			offset + Vector2(4.0, -11.5).rotated(ang),
-			offset + Vector2(-11.0, -14.0).rotated(ang),
-			offset + Vector2(-6.0, 0.0).rotated(ang),
-			offset + Vector2(-11.0, 14.0).rotated(ang),
-			offset + Vector2(4.0, 11.5).rotated(ang),
+	# Clean origin node & subtle faded silhouette marks strictly inside [0.0..0.72 * dist] behind the player
+	draw_circle(Vector2.ZERO, 4.0 * a + 1.0, Color(line_col.r, line_col.g, line_col.b, a * 0.7))
+	var ang := _dir.angle()
+	for frac in [0.18, 0.45]:
+		var pos := local_end * float(frac)
+		var ghost_a := a * float(frac) * 0.45
+		var chevron := PackedVector2Array([
+			pos + Vector2(10.0, 0.0).rotated(ang),
+			pos + Vector2(-7.0, -7.5).rotated(ang),
+			pos + Vector2(-3.0, 0.0).rotated(ang),
+			pos + Vector2(-7.0, 7.5).rotated(ang),
 		])
-		draw_colored_polygon(ghost, Color(body_col.r, body_col.g, body_col.b, fade * 0.48))
-		draw_polyline(ghost + PackedVector2Array([ghost[0]]), Color(rim_col.r, rim_col.g, rim_col.b, fade * 0.85), 1.6)
-	if _is_reset:
-		draw_arc(_dir * 32.0, lerpf(12.0, 56.0, p), 0.0, TAU, 26, Color(rim_col, (1.0 - p) * 0.85), 2.4)
+		draw_polyline(chevron + PackedVector2Array([chevron[0]]), Color(line_col.r, line_col.g, line_col.b, ghost_a), 1.5)
+	if _fade_started:
+		draw_circle(local_end, 4.5, Color(line_col.r, line_col.g, line_col.b, a * 0.85))

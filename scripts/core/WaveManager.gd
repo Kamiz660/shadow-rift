@@ -41,15 +41,15 @@ func setup(enemy_manager: EnemyManager) -> void:
 		_enemy_manager.all_enemies_cleared.connect(_on_all_enemies_cleared)
 
 
-func start_area(area_index: int, initial_delay: float = 0.0) -> void:
+func start_area(area_index: int, initial_delay: float = 0.0, starting_wave_idx: int = 0) -> void:
 	current_area = clampi(area_index, 1, GameConfig.TOTAL_AREAS)
-	current_wave = 0
 	var waves: Array = AREA_WAVES.get(current_area, AREA_WAVES[1])
 	total_waves = waves.size()
+	current_wave = clampi(starting_wave_idx, 0, maxi(0, total_waves - 1))
 	_running = true
 	GameEvents.area_started.emit(current_area, GameConfig.get_area_theme(current_area))
 	if initial_delay > 0.05:
-		GameEvents.wave_started.emit(current_area, 0, total_waves)
+		GameEvents.wave_started.emit(current_area, current_wave, total_waves)
 		var timer := get_tree().create_timer(initial_delay, false)
 		timer.timeout.connect(_spawn_next_wave)
 	else:

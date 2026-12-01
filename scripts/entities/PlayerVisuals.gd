@@ -19,6 +19,9 @@ var _debug_stab_range: float = 0.0
 var _showcase_mode: bool = false
 var _spin_angle: float = 0.0
 var _spin_tween: Tween = null
+var _rifle_recoil: float = 0.0
+var _muzzle_flash: float = 0.0
+var _melee_swing_flash: float = 0.0
 
 var _time: float = 0.0
 var _skin: int = GameConfig.PlayerSkin.CYBER_NINJA
@@ -96,6 +99,27 @@ func trigger_attack_squash() -> void:
 	_squash_tween = create_tween()
 	_squash_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_squash_tween.tween_property(self, "_squash_scale", Vector2.ONE, 0.14)
+
+
+func trigger_rifle_recoil() -> void:
+	_rifle_recoil = 1.0
+	_muzzle_flash = 1.0
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_scale = Vector2(0.84, 1.15)
+	_squash_tween = create_tween()
+	_squash_tween.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "_squash_scale", Vector2.ONE, 0.12)
+
+
+func trigger_melee_swing() -> void:
+	_melee_swing_flash = 1.0
+	if _squash_tween != null and _squash_tween.is_valid():
+		_squash_tween.kill()
+	_squash_scale = Vector2(1.20, 0.86)
+	_squash_tween = create_tween()
+	_squash_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_squash_tween.tween_property(self, "_squash_scale", Vector2.ONE, 0.16)
 
 
 func play_rebirth(duration: float = 1.35) -> void:
@@ -322,6 +346,9 @@ func _apply_skin() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_rifle_recoil = maxf(0.0, _rifle_recoil - delta * 8.5)
+	_muzzle_flash = maxf(0.0, _muzzle_flash - delta * 14.0)
+	_melee_swing_flash = maxf(0.0, _melee_swing_flash - delta * 5.2)
 	_update_scarf_physics(delta)
 	_update_transforms_and_shaders()
 	_hero_draw.queue_redraw()
@@ -477,12 +504,18 @@ class _HeroCanvasLayer extends Node2D:
 		draw_line(Vector2(-3.0, -10.5), Vector2(4.0, -7.0), rim, 1.5)
 		draw_line(Vector2(-3.0, 10.5), Vector2(4.0, 7.0), rim, 1.5)
 
-		# Hood apex + glowing visor eyes + forward blade
+		# Hood apex + glowing visor eyes + high-action rifle barrel with recoil kick
 		draw_circle(Vector2(-1.0, 0.0), 6.2, Color("#0f172a"))
 		draw_arc(Vector2(-1.0, 0.0), 6.2, -1.1, 1.1, 12, Color(rim, 0.65), 1.3)
 		draw_circle(Vector2(6.5, -3.2), 1.8, Color("#67e8f9"))
 		draw_circle(Vector2(6.5, 3.2), 1.8, Color("#67e8f9"))
-		draw_line(Vector2(9.0, 5.5), Vector2(23.5, 2.5), Color("#f8fafc"), 2.4)
+		var kick := -5.5 * owner_vis._rifle_recoil
+		if owner_vis._melee_swing_flash > 0.05:
+			var mf := owner_vis._melee_swing_flash
+			draw_arc(Vector2(6.0, 0.0), 22.0, -1.1, 1.1, 16, Color(0.92, 0.98, 1.0, mf * 0.9), 3.4 * mf)
+		draw_rect(Rect2(Vector2(5.0 + kick, 3.5), Vector2(13.0, 4.2)), Color("#334155"))
+		draw_line(Vector2(10.0 + kick, 5.5), Vector2(26.5 + kick, 4.2), Color("#e2e8f0"), 2.6)
+		draw_line(Vector2(13.0 + kick, 4.2), Vector2(24.5 + kick, 3.3), rim, 1.2)
 
 	func _draw_spectral_hologram(rim: Color, t: float) -> void:
 		var pulse := 0.8 + 0.2 * sin(t * 6.0)
@@ -548,7 +581,8 @@ class _AdditiveCanvasLayer extends Node2D:
 
 		match skin:
 			GameConfig.PlayerSkin.CYBER_NINJA:
-				draw_line(Vector2(9.0, 5.5), Vector2(23.5, 2.5), Color(col_a, 0.55 * reb_alpha), 4.2)
+				var kick := -5.5 * owner_vis._rifle_recoil
+				draw_line(Vector2(11.0 + kick, 5.2), Vector2(26.5 + kick, 4.2), Color(col_a, 0.45 * reb_alpha), 3.6)
 			GameConfig.PlayerSkin.SPECTRAL_HOLOGRAM:
 				# Holographic targeting wings
 				var spin := t * 2.6
@@ -558,6 +592,14 @@ class _AdditiveCanvasLayer extends Node2D:
 				draw_line(Vector2(8.0, 7.5), Vector2(24.0, 1.5), Color(0.75, 0.52, 0.98, 0.65 * reb_alpha), 4.8)
 			GameConfig.PlayerSkin.NEON_WIREFRAME:
 				_draw_wireframe_rig(t, col_a, col_b, reb_alpha)
+
+		if owner_vis._muzzle_flash > 0.05:
+			var f := owner_vis._muzzle_flash
+			var muzzle := Vector2(27.0 - 4.0 * owner_vis._rifle_recoil, 4.0)
+			draw_circle(muzzle, 6.5 * f, Color(0.22, 0.92, 1.0, 0.72 * f))
+			draw_line(muzzle, muzzle + Vector2(15.0 * f, 0.0), Color(1.0, 0.98, 0.85, 0.95 * f), 3.2 * f)
+			draw_line(muzzle, muzzle + Vector2(8.0 * f, -5.0 * f), Color(col_a, 0.8 * f), 1.8)
+			draw_line(muzzle, muzzle + Vector2(8.0 * f, 5.0 * f), Color(col_a, 0.8 * f), 1.8)
 
 	func _draw_wireframe_rig(t: float, col_a: Color, col_b: Color, alpha: float) -> void:
 		# Primary razor skeletal hull

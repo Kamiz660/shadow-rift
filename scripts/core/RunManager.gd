@@ -58,11 +58,16 @@ func _process(delta: float) -> void:
 		metrics.tick(delta)
 
 
-func start_new_run(force_skip_tutorial: bool = false, force_tutorial: bool = false) -> void:
+func start_new_run(
+	force_skip_tutorial: bool = false,
+	force_tutorial: bool = false,
+	start_area_override: int = 1,
+	start_boss_override: bool = false
+) -> void:
 	Engine.time_scale = 1.0
 	_hitstop_active = false
 	get_tree().paused = false
-	current_area = 1
+	current_area = clampi(start_area_override, 1, GameConfig.TOTAL_AREAS)
 	gold = 0
 	metrics.reset()
 	upgrade_manager.reset()
@@ -92,7 +97,7 @@ func start_new_run(force_skip_tutorial: bool = false, force_tutorial: bool = fal
 	var theme := GameConfig.get_area_theme(current_area)
 	GameEvents.area_started.emit(current_area, theme)
 
-	var run_tutorial := (GameEvents.tutorial_enabled or force_tutorial) and not force_skip_tutorial
+	var run_tutorial := (GameEvents.tutorial_enabled or force_tutorial) and not force_skip_tutorial and current_area == 1 and not start_boss_override
 	if run_tutorial:
 		state = RunState.TUTORIAL
 		resume_state = RunState.TUTORIAL
@@ -100,7 +105,31 @@ func start_new_run(force_skip_tutorial: bool = false, force_tutorial: bool = fal
 		player.play_rebirth()
 		_tutorial_manager.start_tutorial(player, enemies, _ability_manager)
 	else:
-		_enter_area_with_transition(1, true)
+		var start_wave := 1 if (start_boss_override and current_area == GameConfig.TOTAL_AREAS) else 0
+		_enter_area_with_transition(current_area, true, start_wave)
+
+
+func jump_to_area(area_index: int, start_boss: bool = false) -> void:
+	if _arena == null or _wave_manager == null or _ability_manager == null:
+		return
+	Engine.time_scale = 1.0
+	_hitstop_active = false
+	get_tree().paused = false
+	if _tutorial_manager != null:
+		_tutorial_manager.cancel_tutorial()
+	_wave_manager.stop()
+	current_area = clampi(area_index, 1, GameConfig.TOTAL_AREAS)
+	_arena.clear_arena_objects()
+	_ability_manager.reset_between_areas()
+	_arena.player.global_position = GameConfig.ARENA_RECT.get_center()
+	_arena.player.heal(_arena.player.max_health)
+	_arena.player.visible = true
+	_arena.player.set_controls_enabled(true)
+	state = RunState.PLAYING
+	resume_state = RunState.PLAYING
+	var start_wave := 1 if (start_boss and current_area == GameConfig.TOTAL_AREAS) else 0
+	GameEvents.run_state_changed.emit("PLAYING")
+	_wave_manager.start_area(current_area, 0.35, start_wave)
 
 
 func skip_tutorial() -> void:
@@ -141,7 +170,7 @@ func _advance_to_next_area() -> void:
 	_enter_area_with_transition(current_area, false)
 
 
-func _enter_area_with_transition(area_idx: int, play_rebirth: bool) -> void:
+func _enter_area_with_transition(area_idx: int, play_rebirth: bool, starting_wave_idx: int = 0) -> void:
 	var theme := GameConfig.get_area_theme(area_idx)
 	state = RunState.PLAYING
 	resume_state = RunState.PLAYING
@@ -161,7 +190,7 @@ func _enter_area_with_transition(area_idx: int, play_rebirth: bool) -> void:
 		if play_rebirth:
 			_arena.player.play_rebirth()
 		GameEvents.run_state_changed.emit("PLAYING")
-		_wave_manager.start_area(area_idx, balance.area_intro_breather)
+		_wave_manager.start_area(area_idx, balance.area_intro_breather, starting_wave_idx)
 
 	area_transition_requested.emit(area_idx, theme, on_mid, on_done)
 

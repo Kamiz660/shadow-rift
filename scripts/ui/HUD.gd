@@ -10,9 +10,9 @@ const LIQUID_SHADER := preload("res://assets/shaders/liquid_fill.gdshader")
 const VIGNETTE_SHADER := preload("res://assets/shaders/danger_vignette.gdshader")
 
 const SKILL_TOOLTIPS := [
-	{"title": "Skill 1 — Rift Dagger [Q]", "desc": "Throw to anchor; press [Q] again to blink (behind if on foe) & cleave with a 360° spin slash. Never marks."},
-	{"title": "Skill 2 — Hunter Dagger [E]", "desc": "Holds 2 charges. Fires a piercing dagger that applies Mark (+40% vs Marked). Sole source of Marks."},
-	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Evade with i-frames. Dashing through ANY foe empowers your next throw (2.5s); dashing Marked foes RESETS Dash CD."},
+	{"title": "Skill 1 — Rift Blade [Q]", "desc": "Fast throw slowing into a dropped blade with AoE ring. Press [Q] to blink+slide grab, or walk over AoE for 40% CD refund."},
+	{"title": "Skill 2 — Hunter Dart [E]", "desc": "Holds 2 charges. Fires a needle dart that Marks foes (+40% vs Marked). Sole source of Marks."},
+	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Clean dash line with i-frames. Dashing foes empowers next hit & reloads +3 Bullets (full 6 + Dash reset on Marked pop!)."},
 	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE spinning blades + unlimited Dashes!"},
 ]
 
@@ -35,6 +35,11 @@ var _boss_ref: WeakRef = null
 var _boss_fill_style: StyleBoxFlat = null
 var _empower_badge: PanelContainer = null
 var _empower_label: Label = null
+var _ammo_panel: PanelContainer = null
+var _ammo_strip: _BulletMagazineDisplay = null
+var _ammo_label: Label = null
+var _ammo_cur: int = 6
+var _ammo_max: int = 6
 
 @onready var _danger_vignette: ColorRect = $Root/DangerVignette
 @onready var _area_panel: PanelContainer = $Root/AreaPanel
@@ -71,6 +76,7 @@ func _ready() -> void:
 	_tooltip_panel.hide()
 	_build_skill_slots()
 	_build_empower_badge()
+	_build_ammo_panel()
 
 	if not GameEvents.player_damaged.is_connected(_on_player_damaged):
 		GameEvents.player_damaged.connect(_on_player_damaged)
@@ -92,6 +98,8 @@ func _ready() -> void:
 		GameEvents.dev_settings_changed.connect(_apply_dev_ui_settings)
 	if not GameEvents.dash_empower_changed.is_connected(_on_dash_empower_changed):
 		GameEvents.dash_empower_changed.connect(_on_dash_empower_changed)
+	if not GameEvents.ammo_changed.is_connected(_on_ammo_changed):
+		GameEvents.ammo_changed.connect(_on_ammo_changed)
 	_apply_dev_ui_settings()
 
 
@@ -552,15 +560,113 @@ func _apply_dev_ui_settings() -> void:
 			_skill_bar.position = Vector2(473, 614)
 			_area_panel.position = Vector2(440, 12)
 			_hint_label.position = Vector2(960, 16)
+			if _ammo_panel != null:
+				_ammo_panel.position = Vector2(24, 624)
 		GameConfig.HudLayoutPreset.TACTICAL_BOTTOM_LEFT:
 			_vitals_panel.position = Vector2(24, 558)
 			_vitals_panel.size = Vector2(334, 46)
 			_skill_bar.position = Vector2(24, 614)
 			_area_panel.position = Vector2(440, 12)
 			_hint_label.position = Vector2(960, 16)
+			if _ammo_panel != null:
+				_ammo_panel.position = Vector2(374, 624)
 		GameConfig.HudLayoutPreset.MINIMAL_TOP_CORNER:
 			_vitals_panel.position = Vector2(24, 8)
 			_vitals_panel.size = Vector2(276, 42)
 			_skill_bar.position = Vector2(928, 614)
 			_area_panel.position = Vector2(440, 12)
-			_hint_label.position = Vector2(24, 680)
+			_hint_label.position = Vector2(24, 686)
+			if _ammo_panel != null:
+				_ammo_panel.position = Vector2(24, 608)
+
+
+func _build_ammo_panel() -> void:
+	_ammo_panel = PanelContainer.new()
+	_ammo_panel.name = "AmmoPanel"
+	_ammo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ammo_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.22, 0.74, 0.97, 0.45), 14.0, 8.0, 9, 1))
+	_ammo_panel.position = Vector2(24, 624)
+	$Root.add_child(_ammo_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 4)
+	_ammo_panel.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_theme_constant_override("separation", 10)
+	vbox.add_child(hdr)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "RIFLE AMMO"
+	title_lbl.add_theme_font_size_override("font_size", 10)
+	title_lbl.add_theme_color_override("font_color", UITheme.TEXT_SECONDARY)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(title_lbl)
+
+	_ammo_label = Label.new()
+	_ammo_label.text = "6 / 6"
+	_ammo_label.add_theme_font_size_override("font_size", 11)
+	_ammo_label.add_theme_color_override("font_color", Color("#38bdf8"))
+	hdr.add_child(_ammo_label)
+
+	_ammo_strip = _BulletMagazineDisplay.new()
+	_ammo_strip.custom_minimum_size = Vector2(128, 28)
+	vbox.add_child(_ammo_strip)
+
+
+func _on_ammo_changed(cur: int, max_val: int) -> void:
+	_ammo_cur = cur
+	_ammo_max = maxi(1, max_val)
+	if _ammo_strip != null:
+		_ammo_strip.set_ammo(_ammo_cur, _ammo_max)
+	if _ammo_label != null:
+		if _ammo_cur <= 0:
+			_ammo_label.text = "0/%d  SLASH/DASH" % _ammo_max
+			_ammo_label.add_theme_color_override("font_color", Color("#fb7185"))
+		else:
+			_ammo_label.text = "%d / %d" % [_ammo_cur, _ammo_max]
+			_ammo_label.add_theme_color_override("font_color", Color("#38bdf8") if _ammo_cur > 2 else Color("#fbbf24"))
+
+
+class _BulletMagazineDisplay extends Control:
+	var _cur: int = 6
+	var _max: int = 6
+	var _pulse_flash: float = 0.0
+
+	func set_ammo(cur: int, max_val: int) -> void:
+		if cur > _cur:
+			_pulse_flash = 1.0
+		_cur = cur
+		_max = maxi(1, max_val)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _pulse_flash > 0.0:
+			_pulse_flash = maxf(0.0, _pulse_flash - delta * 4.0)
+			queue_redraw()
+
+	func _draw() -> void:
+		var slot_w := 14.0
+		var gap := 7.0
+		var start_x := 4.0
+		for i in range(_max):
+			var x := start_x + float(i) * (slot_w + gap)
+			var loaded := i < _cur
+			var body_col := Color("#0f172a") if not loaded else Color("#e2e8f0").lerp(Color("#fde047"), _pulse_flash * 0.55)
+			var tip_col := Color("#1e293b") if not loaded else Color("#00e5ff")
+			var rim_col := Color("#334155") if not loaded else Color("#38bdf8")
+
+			var casing := Rect2(Vector2(x, 10.0), Vector2(slot_w - 2.0, 16.0))
+			draw_rect(casing, body_col, loaded)
+			if not loaded:
+				draw_rect(casing, rim_col, false, 1.2)
+			var nose := PackedVector2Array([
+				Vector2(x + (slot_w - 2.0) * 0.5, 1.5),
+				Vector2(x + slot_w - 2.0, 10.0),
+				Vector2(x, 10.0),
+			])
+			draw_colored_polygon(nose, tip_col)
+			if loaded:
+				draw_polyline(nose + PackedVector2Array([nose[0]]), Color.WHITE, 1.0)

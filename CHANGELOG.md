@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-02
+
+### Changed & Added (Weapon Identity, Rifle Ammo, Dropped Q Blade, Clean Dash & AI Clarity)
+- **Debug Level & Arena Style Selectors (`MainMenu.tscn/.gd`, `PauseMenu.tscn/.gd`, `RunManager.gd`, `WaveManager.gd`):** Added top-right Menu `Arena Style` + `Area/Boss` selector (`Style A: Cyber-Obsidian` listed first) and Pause Menu `Debug Jump to Level` (`Go`) for instant area testing (`Areas 1–5 + Malakor Boss`).
+- **6-Bullet High-Action Rifle & Melee Slash Loop (`Player.gd`, `PlayerVisuals.gd`, `MeleeSlashEffect.gd/.tscn`, `HUD.gd`):** Added a 6-round Rifle magazine displayed in the lower-left HUD (`AmmoPanel`). Distant `LMB` shots fire fast supersonic tracer rounds with gun recoil + muzzle flash; close-range `LMB` (`<= 130px` or `0/6` ammo) executes a visible wide `MeleeSlashEffect` arc that restores `+2` bullets per hit (full `3.0x` Backstabs preserved), while `Shadow Dash` through any enemy restores `+3` bullets (full `6` on Mark pop).
+- **Distinct Weapon Identity & Reworked `Q` Dropped Blade (`RiftDagger.gd`, `RiftDaggerObject.gd`, `Projectile.gd`):**
+  - **`Q` Rift Blade:** Fast launch slowing smoothly with distance with a lighter flight trail, passing through enemies and resting on the floor as a wide spectral shortblade encircled by its tight AoE zone (`85px`, `20 dmg`). Second `[Q]` teleports + slides with slight inertia; walking into the AoE collects with the same AoE slash and refunds `40%` cooldown.
+  - **`E` Hunter Dart:** Distinct needle-slim violet throwing dart silhouette with wide stabilizing fins.
+- **Clean Behind-Only Dash Line Trails (`ShadowDash.gd`, `DashEffect.gd`):** Removed erroneous ahead-of-player / over-wall trail projection; `DashEffect` now renders strictly along `start_pos -> current_pos` so chained Mark-pop dashes trace sharp geometric lines across the arena.
+- **Body-Matched Clear Enemy Telegraphs & AI Rework (`EnemyVisuals.gd`, `RangedShooterAI.gd`, `VoidCleaverAI.gd`, `MeleeHunterAI.gd`, `BalanceConfig.gd`):** Matched attack zones to enemy body hues (`coral`, `crimson`, `violet-magenta`, `amber`, `gold`) with translucent floor washes (`~5%`) so hero readability never drops when overlapping. Reworked Archers into slower/stationary Snipers with a 2-phase wide lock-on -> fast wider Sniper bolt, gave Cleavers a telegraphed **Jump-Cleave**, and gave Stalkers faster chase speed + gap-close micro-dash.
+
 ## [0.7.2] - 2026-12-02
 
 ### Changed & Added (Interactive Main Menu & Two-Layer Cyber Glitch)

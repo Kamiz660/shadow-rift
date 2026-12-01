@@ -9,7 +9,7 @@ var speed: float = 800.0
 var max_range: float = 650.0
 var is_player: bool = true
 var pierce: bool = false
-var kind: String = "normal" # "normal" | "hunter" | "enemy"
+var kind: String = "normal" # "normal" | "hunter" | "enemy" | "enemy_sniper"
 var fixed_damage: float = 14.0
 
 var attacker: Node2D = null
@@ -71,20 +71,22 @@ func _apply_hitbox_radius() -> void:
 	if cs != null and cs.shape is CircleShape2D:
 		var c := (cs.shape as CircleShape2D).duplicate() as CircleShape2D
 		if is_player and kind == "normal":
-			c.radius = 8.0 * _size_scale
+			c.radius = 7.5
 		elif is_player and kind == "hunter":
 			c.radius = 9.0
+		elif kind == "enemy_sniper":
+			c.radius = balance.sniper_bolt_radius if balance else 12.0
 		else:
-			c.radius = 7.5
+			c.radius = 8.0
 		cs.shape = c
 
 
 func _setup_trail_and_glow() -> void:
 	if _trail_line == null:
-		var w := 6.5 if kind == "hunter" else (7.0 if not is_player else 5.8 * (_size_scale / 1.4))
+		var w := 4.8 if kind == "hunter" else (8.5 if kind == "enemy_sniper" else (7.0 if not is_player else 4.2))
 		_trail_line = ProceduralTextures.create_tapered_trail(
 			w,
-			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.78),
+			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.85 if kind == "enemy_sniper" else 0.72),
 			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.0),
 			true
 		)
@@ -97,9 +99,9 @@ func _setup_trail_and_glow() -> void:
 		_glow_sprite = Sprite2D.new()
 		_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(32)
 		_glow_sprite.material = add_mat
-		var g_s := 0.56 if kind == "hunter" else (0.62 if not is_player else (0.68 if _dash_empower_mult > 1.01 else 0.52))
+		var g_s := 0.56 if kind == "hunter" else (0.78 if kind == "enemy_sniper" else (0.62 if not is_player else (0.62 if _dash_empower_mult > 1.01 else 0.42)))
 		_glow_sprite.scale = Vector2(g_s, g_s)
-		_glow_sprite.modulate = Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.45)
+		_glow_sprite.modulate = Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.48)
 		add_child(_glow_sprite)
 
 
@@ -205,21 +207,55 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 
 func _draw() -> void:
 	if is_player:
-		var base_len := 17.5 if kind == "hunter" else (13.0 * _size_scale)
-		var wing := 6.0 if kind == "hunter" else (4.4 * _size_scale)
-		var poly := PackedVector2Array([
-			Vector2(base_len, 0.0),
-			Vector2(-base_len * 0.35, -wing),
-			Vector2(-base_len * 0.6, -wing * 0.4),
-			Vector2(-base_len * 0.25, 0.0),
-			Vector2(-base_len * 0.6, wing * 0.4),
-			Vector2(-base_len * 0.35, wing),
+		if kind == "hunter":
+			# Sleek needle-pointed Throwing Dart with long slim shaft & wide swept stabilizer fins
+			var shaft := PackedVector2Array([
+				Vector2(21.0, 0.0),
+				Vector2(5.0, -2.5),
+				Vector2(-15.0, -2.0),
+				Vector2(-19.0, 0.0),
+				Vector2(-15.0, 2.0),
+				Vector2(5.0, 2.5),
+			])
+			draw_colored_polygon(shaft, _color)
+			for side in [-1.0, 1.0]:
+				var fin := PackedVector2Array([
+					Vector2(-8.0, side * 1.5),
+					Vector2(-18.0, side * 8.0),
+					Vector2(-14.0, side * 1.5),
+				])
+				draw_colored_polygon(fin, Color("#38bdf8"))
+				draw_polyline(fin + PackedVector2Array([fin[0]]), Color.WHITE, 1.1)
+			draw_line(Vector2(-10.0, 0.0), Vector2(18.0, 0.0), Color("#f5d0fe"), 1.6)
+		else:
+			# Supersonic High-Action Rifle tracer round
+			var rim := Color("#fef08a") if _dash_empower_mult > 1.01 else Color("#38bdf8")
+			var slug := PackedVector2Array([
+				Vector2(15.0, 0.0),
+				Vector2(5.0, -2.8),
+				Vector2(-12.0, -2.4),
+				Vector2(-14.0, 0.0),
+				Vector2(-12.0, 2.4),
+				Vector2(5.0, 2.8),
+			])
+			draw_colored_polygon(slug, _color)
+			draw_polyline(slug + PackedVector2Array([slug[0]]), rim, 1.3)
+			draw_line(Vector2(-14.0, 0.0), Vector2(12.0, 0.0), Color("#ffffff"), 2.0)
+	elif kind == "enemy_sniper":
+		# High-velocity wider-hitbox violet-magenta Sniper bolt
+		var bolt := PackedVector2Array([
+			Vector2(24.0, 0.0),
+			Vector2(8.0, -6.5),
+			Vector2(-20.0, -4.5),
+			Vector2(-14.0, 0.0),
+			Vector2(-20.0, 4.5),
+			Vector2(8.0, 6.5),
 		])
-		draw_colored_polygon(poly, _color)
-		draw_polyline(poly + PackedVector2Array([poly[0]]), Color.WHITE if _dash_empower_mult <= 1.01 else Color("#fef08a"), 1.5)
-		draw_line(Vector2(-2.0, 0.0), Vector2(base_len * 0.65, 0.0), Color("#f8fafc"), 1.9)
+		draw_colored_polygon(bolt, _color)
+		draw_polyline(bolt + PackedVector2Array([bolt[0]]), Color("#f5d0fe"), 1.8)
+		draw_line(Vector2(-12.0, 0.0), Vector2(20.0, 0.0), Color("#ffffff"), 2.6)
 	else:
-		# Crisp glowing enemy energy orb with rotating diamond ring
+		# Crisp glowing enemy energy orb (e.g. Malakor Phase 2 orbs)
 		draw_circle(Vector2.ZERO, 8.2, Color(_color, 0.32))
 		draw_circle(Vector2.ZERO, 6.2, _color)
 		draw_circle(Vector2.ZERO, 3.0, Color("#fff1f2"))

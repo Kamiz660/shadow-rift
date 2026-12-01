@@ -59,15 +59,23 @@ signal player_shot_fired(kind: String)
 signal player_shot_landed(kind: String)
 @warning_ignore("unused_signal")
 signal dash_reset_triggered()
+@warning_ignore("unused_signal")
+signal dash_trail_updated(dash_id: int, end_pos: Vector2, is_reset: bool, chain: int, finished: bool)
+@warning_ignore("unused_signal")
+signal ammo_changed(current: int, max_ammo: int)
+@warning_ignore("unused_signal")
+signal debug_jump_requested(area_index: int, start_boss: bool)
 
 var hud_layout_preset: int = GameConfig.HudLayoutPreset.CLASSIC_BOTTOM_CENTER
 var ult_meter_style: int = GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR
-var arena_visual_style: int = GameConfig.ArenaVisualStyle.AUTO_BY_AREA
+var arena_visual_style: int = GameConfig.ArenaVisualStyle.STYLE_A_CYBER_OBSIDIAN
 var player_skin: int = GameConfig.PlayerSkin.CYBER_NINJA
 var show_damage_numbers: bool = false
 var show_debug_cones: bool = false
 var screen_shake_enabled: bool = true
 var tutorial_enabled: bool = true
+var debug_start_area: int = 1
+var debug_start_boss: bool = false
 
 
 func emit_vfx(effect_name: String, world_pos: Vector2, params: Dictionary = {}) -> void:

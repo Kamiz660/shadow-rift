@@ -35,6 +35,7 @@ func _ready() -> void:
 	_run_manager.run_ended.connect(_on_run_ended)
 	_run_manager.area_transition_requested.connect(_on_area_transition_requested)
 	GameEvents.boss_spawned.connect(_on_boss_spawned)
+	GameEvents.debug_jump_requested.connect(_on_debug_jump_requested)
 
 	_tutorial_overlay.skip_requested.connect(_run_manager.skip_tutorial)
 
@@ -122,20 +123,28 @@ func _return_to_menu() -> void:
 
 
 func _continue_game() -> void:
-	_start_game(true, false)
+	_start_game(true, false, 1, false)
 
 
 func _new_run_game() -> void:
-	_start_game(false, false)
+	_start_game(false, false, GameEvents.debug_start_area, GameEvents.debug_start_boss)
 
 
-func _start_game(force_skip_tutorial: bool, force_tutorial: bool) -> void:
+func _start_game(force_skip_tutorial: bool, force_tutorial: bool, start_area: int = 1, start_boss: bool = false) -> void:
 	_tutorial_manager.cancel_tutorial()
 	_hide_all_overlays()
 	_hud.show()
 	_arena.player.visible = true
 	_arena.reticle.set_active(true)
-	_run_manager.start_new_run(force_skip_tutorial, force_tutorial)
+	_run_manager.start_new_run(force_skip_tutorial, force_tutorial, start_area, start_boss)
+
+
+func _on_debug_jump_requested(area_index: int, start_boss: bool) -> void:
+	_pause_menu.hide()
+	_hide_all_overlays()
+	_hud.show()
+	_arena.reticle.set_active(true)
+	_run_manager.jump_to_area(area_index, start_boss)
 
 
 func _retry_from_pause() -> void:

@@ -34,6 +34,9 @@ var _preview_area: int = 1
 @onready var _new_run_btn: Button = $LeftColumn/Buttons/NewRunButton
 @onready var _settings_btn: Button = $LeftColumn/Buttons/SettingsButton
 @onready var _quit_btn: Button = $LeftColumn/Buttons/QuitButton
+@onready var _debug_panel: PanelContainer = $DebugStartPanel
+@onready var _arena_style_quick: OptionButton = $DebugStartPanel/Row/ArenaStyleQuick
+@onready var _area_quick: OptionButton = $DebugStartPanel/Row/AreaQuick
 @onready var _controls_card: PanelContainer = $ControlsCard
 @onready var _controls_grid: GridContainer = $ControlsCard/VBox/ControlsGrid
 
@@ -42,6 +45,13 @@ func _ready() -> void:
 	_showcase_mat = ShaderMaterial.new()
 	_showcase_mat.shader = CYBER_GLITCH_SHADER
 	_showcase_vp_container.material = _showcase_mat
+
+	_debug_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_debug_panel.add_theme_stylebox_override(
+		"panel",
+		UITheme.make_panel_style(Color("#1e3a5f"), 12.0, 7.0, 8, 1)
+	)
+	_populate_quick_debug_options()
 
 	_controls_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_controls_card.add_theme_stylebox_override(
@@ -115,6 +125,54 @@ func refresh_state(_saved_ult: float, has_played: bool) -> void:
 
 	_style_menu_button(_settings_btn, "secondary")
 	_style_menu_button(_quit_btn, "ghost")
+	_sync_quick_debug_options()
+
+
+func _populate_quick_debug_options() -> void:
+	_arena_style_quick.clear()
+	_arena_style_quick.add_item("Style A: Cyber-Obsidian", GameConfig.ArenaVisualStyle.STYLE_A_CYBER_OBSIDIAN)
+	_arena_style_quick.add_item("Auto (Obsidian -> Void)", GameConfig.ArenaVisualStyle.AUTO_BY_AREA)
+	_arena_style_quick.add_item("Style B: Reactive Void", GameConfig.ArenaVisualStyle.STYLE_B_REACTIVE_VOID)
+
+	_area_quick.clear()
+	_area_quick.add_item("Area 1: Courtyard", 1)
+	_area_quick.add_item("Area 2: Vault", 2)
+	_area_quick.add_item("Area 3: Sanctum", 3)
+	_area_quick.add_item("Area 4: Mire", 4)
+	_area_quick.add_item("Area 5: Throne", 5)
+	_area_quick.add_item("Area 5: Boss Malakor", 6)
+
+
+func _sync_quick_debug_options() -> void:
+	if _arena_style_quick == null or _area_quick == null:
+		return
+	for idx in range(_arena_style_quick.item_count):
+		if _arena_style_quick.get_item_id(idx) == GameEvents.arena_visual_style:
+			_arena_style_quick.select(idx)
+			break
+	var desired_area_id := 6 if (GameEvents.debug_start_boss and GameEvents.debug_start_area == 5) else clampi(GameEvents.debug_start_area, 1, GameConfig.TOTAL_AREAS)
+	for idx in range(_area_quick.item_count):
+		if _area_quick.get_item_id(idx) == desired_area_id:
+			_area_quick.select(idx)
+			break
+
+
+func _on_quick_debug_changed(_idx: int = 0) -> void:
+	var style_id := _arena_style_quick.get_selected_id()
+	var area_id := _area_quick.get_selected_id()
+	GameEvents.arena_visual_style = style_id
+	GameEvents.debug_start_area = 5 if area_id == 6 else clampi(area_id, 1, GameConfig.TOTAL_AREAS)
+	GameEvents.debug_start_boss = (area_id == 6)
+	GameEvents.dev_settings_changed.emit()
+
+	_map_cycle_timer = 0.0
+	_preview_area = GameEvents.debug_start_area
+	GameEvents.menu_theme_preview_requested.emit(_preview_area)
+	var data := GameEvents.export_settings()
+	var audio := AudioManager.export_audio_settings()
+	for k in audio.keys():
+		data[k] = audio[k]
+	SaveSystem.save_settings(data)
 
 
 func _style_menu_button(btn: Button, variant: String) -> void:
