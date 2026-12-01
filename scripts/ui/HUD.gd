@@ -13,7 +13,7 @@ const SKILL_TOOLTIPS := [
 	{"title": "Skill 1 — Rift Dagger [Q]", "desc": "Throw to anchor; press [Q] again to blink (behind if on foe) & cleave with a 360° spin slash. Never marks."},
 	{"title": "Skill 2 — Hunter Dagger [E]", "desc": "Holds 2 charges. Fires a piercing dagger that applies Mark (+40% vs Marked). Sole source of Marks."},
 	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Evade with i-frames. Dashing through ANY foe empowers your next throw (2.5s); dashing Marked foes RESETS Dash CD."},
-	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE blades + unlimited Dashes + Surge music!"},
+	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE spinning blades + unlimited Dashes!"},
 ]
 
 var _ability_manager: AbilityManager = null

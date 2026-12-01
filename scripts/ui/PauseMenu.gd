@@ -12,7 +12,6 @@ signal main_menu_requested()
 @onready var _panel: PanelContainer = $Center/Panel
 @onready var _master_slider: HSlider = $Center/Panel/VBox/SettingsGrid/MasterSlider
 @onready var _sfx_slider: HSlider = $Center/Panel/VBox/SettingsGrid/SfxSlider
-@onready var _music_slider: HSlider = $Center/Panel/VBox/SettingsGrid/MusicSlider
 @onready var _mute_check: CheckButton = $Center/Panel/VBox/SettingsGrid/MuteCheck
 @onready var _shake_check: CheckButton = $Center/Panel/VBox/SettingsGrid/ShakeCheck
 @onready var _tutorial_check: CheckButton = $Center/Panel/VBox/SettingsGrid/TutorialCheck
@@ -104,7 +103,6 @@ func close_animated(on_done: Callable) -> void:
 func sync_from_state() -> void:
 	_master_slider.set_value_no_signal(AudioManager.master_volume)
 	_sfx_slider.set_value_no_signal(AudioManager.sfx_volume)
-	_music_slider.set_value_no_signal(AudioManager.bgm_volume)
 	_mute_check.set_pressed_no_signal(AudioManager.muted)
 	_shake_check.set_pressed_no_signal(GameEvents.screen_shake_enabled)
 	_tutorial_check.set_pressed_no_signal(GameEvents.tutorial_enabled)
@@ -129,8 +127,7 @@ func _on_audio_changed(_val: Variant = null) -> void:
 	AudioManager.set_audio_settings(
 		_master_slider.value,
 		_sfx_slider.value,
-		_mute_check.button_pressed,
-		_music_slider.value
+		_mute_check.button_pressed
 	)
 	_save_all_settings()
 

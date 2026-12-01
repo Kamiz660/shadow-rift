@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] - 2026-12-02
+
+### Changed
+- **Krillion-Inspired Main Menu Title (`ArcadeTitleLogo.gd`, `MainMenu.tscn/.gd`, `MenuShowcase.gd`):** Replaced the thin blurred/glitched label header with a heavy uppercase monospaced arcade display wordmark (`SHADOW RIFT`) featuring squared pixel-chamfered letterforms, generous horizontal tracking, crisp layered displacement shadows (midnight navy, electric cyan, and restrained hot-pink/crimson fringe), and a wide-tracked uppercase subtitle underneath (`CYBER-NINJA ACTION ROGUELITE`).
+- **Cyber Blue Apex Threat Skulls (`ResultsViewBuilder.gd`):** Updated Rank 5 (`APEX PHANTOM`) Threat Level header and skulls to electric Cyber Blue (`#00e5ff`) with deep cyber-navy fill and subtle cyan/magenta displacement borders.
+- **Audio Cleanup (`AudioManager.gd`, `PauseMenu.tscn/.gd`, `tools/generate_audio.py`):** Removed all procedural background music tracks (`assets/audio/music/*.wav`), dual music players, and `Music Volume` slider, retaining pooled Soulslike SFX cues.
+
 ## [0.7.0] - 2026-12-01
 
 ### Changed & Added (Soulslike Pacing, Pause Fix, Malakor Boss, Results Screen & Music)

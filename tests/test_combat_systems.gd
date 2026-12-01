@@ -206,6 +206,17 @@ func test_run_metrics_accuracy_peak_dps_and_threat_skulls() -> void:
 	assert_eq(m.compute_threat_skulls(true), 5, "Fast, accurate, high-reset Victory run should achieve 5-skull Apex threat")
 	assert_true(m.compute_threat_skulls(false) <= 3, "Defeat threat skulls must cap at 3")
 
+	var apex_pal := ResultsViewBuilder.get_threat_palette(5, true)
+	var apex_accent: Color = apex_pal["accent"]
+	assert_true(bool(apex_pal.get("is_highest", false)), "Rank 5 skull tier must mark is_highest")
+	assert_true(apex_accent.b >= 0.95 and apex_accent.g >= 0.8 and apex_accent.r <= 0.1, "Highest threat skulls (5/5) must be cyber blue")
+
+	var logo := ArcadeTitleLogo.new()
+	track(logo)
+	logo._ready()
+	var bounds := logo.get_title_bounds()
+	assert_true(bounds.x >= 500.0 and bounds.y >= 80.0, "Krillion-inspired ArcadeTitleLogo must compute wide heavy display bounds")
+
 
 func test_pause_process_mode_hierarchy() -> void:
 	var main_packed := ResourceLoader.load("res://scenes/main.tscn") as PackedScene

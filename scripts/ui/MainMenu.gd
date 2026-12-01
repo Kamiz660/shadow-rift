@@ -2,8 +2,8 @@ class_name MainMenu
 extends CanvasLayer
 
 ## Asymmetric Cyber-Ninja Main Menu:
-## Left-aligned title (with cyber-glitch shader) + Continue/New Run/Settings/Quit,
-## Right-hand living Cyber-Ninja showcase (cursor-tracking + cyber-glitch on click),
+## Crisp Krillion-inspired arcade title focal point + Continue/New Run/Settings/Quit,
+## right-hand living Cyber-Ninja showcase (cursor-tracking + subtle cyber-glitch on click),
 ## and compact always-visible bottom-right Controls & Skills card.
 
 signal continue_requested()
@@ -15,12 +15,10 @@ const CYBER_GLITCH_SHADER := preload("res://assets/shaders/cyber_glitch.gdshader
 
 var _time: float = 0.0
 var _glitch_burst: float = 0.0
-var _logo_mat: ShaderMaterial = null
 var _showcase_mat: ShaderMaterial = null
 var _has_played: bool = false
 var _launching: bool = false
 
-@onready var _logo_vp_container: SubViewportContainer = $LeftColumn/LogoBox/LogoViewportContainer
 @onready var _showcase_vp_container: SubViewportContainer = $ShowcaseViewportContainer
 @onready var _ult_note: Label = $LeftColumn/UltCarryLabel
 @onready var _continue_btn: Button = $LeftColumn/Buttons/ContinueButton
@@ -32,17 +30,13 @@ var _launching: bool = false
 
 
 func _ready() -> void:
-	_logo_mat = ShaderMaterial.new()
-	_logo_mat.shader = CYBER_GLITCH_SHADER
-	_logo_vp_container.material = _logo_mat
-
 	_showcase_mat = ShaderMaterial.new()
 	_showcase_mat.shader = CYBER_GLITCH_SHADER
 	_showcase_vp_container.material = _showcase_mat
 
 	_controls_card.add_theme_stylebox_override(
 		"panel",
-		UITheme.make_panel_style(Color("#243044"), 16.0, 12.0, 10, 1)
+		UITheme.make_panel_style(Color("#1e3a5f"), 16.0, 12.0, 10, 1)
 	)
 	_populate_controls()
 
@@ -57,10 +51,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	_glitch_burst = maxf(0.0, _glitch_burst - delta * 2.8)
-	if _logo_mat != null:
-		_logo_mat.set_shader_parameter("time_sec", _time)
-		_logo_mat.set_shader_parameter("glitch_amount", _glitch_burst)
+	_glitch_burst = maxf(0.0, _glitch_burst - delta * 3.0)
 	if _showcase_mat != null:
 		_showcase_mat.set_shader_parameter("time_sec", _time)
 		_showcase_mat.set_shader_parameter("glitch_amount", _glitch_burst)
@@ -91,27 +82,28 @@ func refresh_state(saved_ult: float, has_played: bool) -> void:
 
 
 func _style_menu_button(btn: Button, variant: String) -> void:
-	var normal_bg := Color(0.08, 0.11, 0.18, 0.86)
-	var hover_bg := Color(0.13, 0.18, 0.28, 0.94)
-	var border := Color("#263248")
-	var hover_border := Color("#475569")
+	var normal_bg := Color(0.04, 0.08, 0.16, 0.88)
+	var hover_bg := Color(0.08, 0.14, 0.28, 0.96)
+	var border := Color("#1e3150")
+	var hover_border := Color("#38bdf8")
 	var txt := UITheme.TEXT_PRIMARY
 
 	match variant:
 		"primary":
-			normal_bg = Color(0.08, 0.21, 0.30, 0.92)
-			hover_bg = Color(0.11, 0.29, 0.40, 0.98)
-			border = Color(0.22, 0.74, 0.97, 0.52)
-			hover_border = Color(0.22, 0.74, 0.97, 0.9)
+			normal_bg = Color(0.05, 0.16, 0.28, 0.94)
+			hover_bg = Color(0.08, 0.24, 0.39, 0.98)
+			border = Color(0.0, 0.85, 1.0, 0.65)
+			hover_border = Color(0.0, 0.92, 1.0, 0.95)
 		"ghost":
-			normal_bg = Color(0.05, 0.07, 0.12, 0.55)
-			hover_bg = Color(0.10, 0.13, 0.21, 0.85)
-			border = Color(0.20, 0.26, 0.36, 0.45)
+			normal_bg = Color(0.03, 0.06, 0.12, 0.62)
+			hover_bg = Color(0.09, 0.11, 0.21, 0.88)
+			border = Color(0.24, 0.28, 0.42, 0.48)
+			hover_border = Color(0.98, 0.20, 0.46, 0.65)
 			txt = UITheme.TEXT_SECONDARY
 		"disabled":
-			normal_bg = Color(0.05, 0.07, 0.11, 0.42)
+			normal_bg = Color(0.03, 0.05, 0.10, 0.46)
 			hover_bg = normal_bg
-			border = Color(0.16, 0.2, 0.28, 0.35)
+			border = Color(0.14, 0.18, 0.28, 0.35)
 			hover_border = border
 			txt = UITheme.TEXT_MUTED
 

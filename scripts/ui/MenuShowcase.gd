@@ -12,18 +12,21 @@ var _rng := RandomNumberGenerator.new()
 var _hero_visuals: PlayerVisuals = null
 
 
+const SHOWCASE_CENTER := Vector2(455.0, 290.0)
+
+
 func _ready() -> void:
 	_rng.randomize()
 	for i in range(28):
 		_embers.append({
-			"pos": Vector2(_rng.randf_range(80.0, 680.0), _rng.randf_range(60.0, 540.0)),
+			"pos": Vector2(_rng.randf_range(120.0, 720.0), _rng.randf_range(60.0, 540.0)),
 			"vel": Vector2(_rng.randf_range(-10.0, 14.0), _rng.randf_range(-38.0, -16.0)),
-			"size": _rng.randf_range(1.6, 3.6),
-			"alpha": _rng.randf_range(0.25, 0.7),
-			"cyan": _rng.randf() > 0.35,
+			"size": _rng.randf_range(1.6, 3.4),
+			"alpha": _rng.randf_range(0.22, 0.64),
+			"kind": 0 if _rng.randf() > 0.22 else 1,
 		})
 	_hero_visuals = PlayerVisuals.new()
-	_hero_visuals.position = Vector2(390.0, 278.0)
+	_hero_visuals.position = SHOWCASE_CENTER
 	_hero_visuals.scale = Vector2(2.45, 2.45)
 	_hero_visuals.set_showcase_mode(true)
 	add_child(_hero_visuals)
@@ -31,9 +34,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var center := Vector2(390.0, 278.0)
 	var mouse_local := get_local_mouse_position()
-	var target_dir := (mouse_local - center).normalized()
+	var target_dir := (mouse_local - SHOWCASE_CENTER).normalized()
 	if target_dir.length_squared() > 0.01:
 		var target_ang := target_dir.angle()
 		_aim_angle = MathUtils.move_toward_angle(_aim_angle, target_ang, delta * 3.8)
@@ -46,17 +48,17 @@ func _process(delta: float) -> void:
 		var p: Vector2 = e["pos"]
 		if p.y < 30.0:
 			p.y = 550.0
-			p.x = _rng.randf_range(80.0, 680.0)
+			p.x = _rng.randf_range(120.0, 720.0)
 			e["pos"] = p
 	queue_redraw()
 
 
 func _draw() -> void:
-	var c := Vector2(390.0, 278.0)
+	var c := SHOWCASE_CENTER
 
-	# Drifting spectral embers
+	# Drifting spectral embers (electric cyan + restrained magenta accents)
 	for e in _embers:
-		var col := Color(0.22, 0.74, 0.97, float(e["alpha"])) if bool(e["cyan"]) else Color(0.66, 0.33, 0.97, float(e["alpha"]))
+		var col := Color(0.0, 0.86, 1.0, float(e["alpha"])) if int(e["kind"]) == 0 else Color(1.0, 0.16, 0.44, float(e["alpha"]) * 0.72)
 		draw_circle(e["pos"], float(e["size"]), col)
 
 	# Cyber-ritual sigil rings behind character

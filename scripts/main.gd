@@ -91,8 +91,7 @@ func _load_persisted_settings() -> void:
 	AudioManager.set_audio_settings(
 		float(saved.get("master_volume", 0.85)),
 		float(saved.get("sfx_volume", 0.85)),
-		bool(saved.get("muted", false)),
-		float(saved.get("bgm_volume", 0.72))
+		bool(saved.get("muted", false))
 	)
 
 

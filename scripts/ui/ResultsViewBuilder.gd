@@ -1,3 +1,4 @@
+@tool
 class_name ResultsViewBuilder
 extends RefCounted
 
@@ -5,6 +6,49 @@ extends RefCounted
 ## Prioritizes Time Taken & Attack Accuracy %, highlights Highest DPS, Damage Taken,
 ## Backstabs, and Dash Resets, de-emphasizes Enemies Defeated, and renders a
 ## Cyber-Glitch 1-5 Skull Threat Level gauge.
+
+
+static func get_threat_palette(skulls: int, is_victory: bool) -> Dictionary:
+	var tier := clampi(skulls, 1, 5)
+	if tier >= 5:
+		return {
+			"accent": Color("#00e5ff"),
+			"fill": Color("#061830"),
+			"eye": Color("#a5f3fc"),
+			"shadow": Color("#040b1e"),
+			"is_highest": true,
+		}
+	if tier == 4:
+		return {
+			"accent": Color("#fbbf24"),
+			"fill": Color("#1b130a"),
+			"eye": Color("#fef08a"),
+			"shadow": Color("#120b05"),
+			"is_highest": false,
+		}
+	if tier == 3 and is_victory:
+		return {
+			"accent": Color("#c084fc"),
+			"fill": Color("#1a1026"),
+			"eye": Color("#f5d0fe"),
+			"shadow": Color("#0d0816"),
+			"is_highest": false,
+		}
+	if is_victory:
+		return {
+			"accent": Color("#cbd5e1"),
+			"fill": Color("#101726"),
+			"eye": Color("#e2e8f0"),
+			"shadow": Color("#080d18"),
+			"is_highest": false,
+		}
+	return {
+		"accent": Color("#fb7185"),
+		"fill": Color("#1d0c16"),
+		"eye": Color("#fecdd3"),
+		"shadow": Color("#10060c"),
+		"is_highest": false,
+	}
 
 
 static func populate_results(
@@ -18,7 +62,8 @@ static func populate_results(
 
 	var skulls := int(summary.get("skulls", 1))
 	var threat_title := str(summary.get("threat_title", "INITIATE"))
-	var accent := Color("#fbbf24") if is_victory else Color("#fb7185")
+	var palette := get_threat_palette(skulls, is_victory)
+	var accent: Color = palette["accent"]
 
 	# 1. Cyber-Glitch Threat Skulls strip
 	var threat_hdr := Label.new()
@@ -28,7 +73,7 @@ static func populate_results(
 	threat_hdr.add_theme_color_override("font_color", accent)
 	host.add_child(threat_hdr)
 
-	var skull_strip := _CyberSkullStrip.new(skulls, accent)
+	var skull_strip := _CyberSkullStrip.new(skulls, palette)
 	skull_strip.custom_minimum_size = Vector2(360, 48)
 	host.add_child(skull_strip)
 
@@ -131,12 +176,20 @@ static func _make_stat_card(
 
 class _CyberSkullStrip extends Control:
 	var _skulls: int = 1
-	var _accent: Color = Color("#fbbf24")
+	var _accent: Color = Color("#00e5ff")
+	var _fill: Color = Color("#061830")
+	var _eye: Color = Color("#a5f3fc")
+	var _shadow: Color = Color("#040b1e")
+	var _is_highest: bool = false
 	var _time: float = 0.0
 
-	func _init(skulls: int, accent: Color) -> void:
+	func _init(skulls: int, palette: Dictionary) -> void:
 		_skulls = clampi(skulls, 1, 5)
-		_accent = accent
+		_accent = palette.get("accent", Color("#00e5ff"))
+		_fill = palette.get("fill", Color("#061830"))
+		_eye = palette.get("eye", Color("#a5f3fc"))
+		_shadow = palette.get("shadow", Color("#040b1e"))
+		_is_highest = bool(palette.get("is_highest", false))
 
 	func _process(delta: float) -> void:
 		_time += delta
@@ -156,27 +209,22 @@ class _CyberSkullStrip extends Control:
 			_draw_cyber_skull(pos, lit, glitch_x != 0.0)
 
 	func _draw_cyber_skull(c: Vector2, lit: bool, glitching: bool) -> void:
-		var fill := Color("#1a1026") if lit else Color("#0b0f1c")
+		var fill := _fill if lit else Color("#0b0f1c")
 		var rim := _accent if lit else Color("#334155")
+		if lit and _is_highest:
+			draw_colored_polygon(_skull_cranium_poly(c + Vector2(3.0, 3.0)), _shadow)
+			_draw_skull_outline(c + Vector2(-1.8, 1.0), Color(1.0, 0.16, 0.44, 0.56))
+			_draw_skull_outline(c + Vector2(2.0, 2.0), Color(0.0, 0.88, 1.0, 0.82))
 		if glitching:
 			# Chromatic split shadow layer on cyber-glitch frame
-			_draw_skull_outline(c + Vector2(-2.2, 0.0), Color(0.13, 0.92, 0.98, 0.75))
-			_draw_skull_outline(c + Vector2(2.2, 0.0), Color(0.98, 0.22, 0.45, 0.75))
+			_draw_skull_outline(c + Vector2(-2.2, 0.0), Color(0.0, 0.90, 1.0, 0.88))
+			_draw_skull_outline(c + Vector2(2.2, 0.0), Color(1.0, 0.16, 0.44, 0.82))
 
-		var cranium := PackedVector2Array([
-			c + Vector2(-11.0, -4.0),
-			c + Vector2(-8.0, -13.0),
-			c + Vector2(8.0, -13.0),
-			c + Vector2(11.0, -4.0),
-			c + Vector2(8.0, 5.0),
-			c + Vector2(6.0, 12.0),
-			c + Vector2(-6.0, 12.0),
-			c + Vector2(-8.0, 5.0),
-		])
+		var cranium := _skull_cranium_poly(c)
 		draw_colored_polygon(cranium, fill)
-		draw_polyline(cranium + PackedVector2Array([cranium[0]]), rim, 2.0 if lit else 1.3)
+		draw_polyline(cranium + PackedVector2Array([cranium[0]]), rim, 2.2 if (lit and _is_highest) else (2.0 if lit else 1.3))
 
-		var eye_col := Color("#fef08a") if lit else Color("#1e293b")
+		var eye_col := _eye if lit else Color("#1e293b")
 		draw_colored_polygon(PackedVector2Array([
 			c + Vector2(-7.0, -4.0), c + Vector2(-2.0, -2.0), c + Vector2(-6.0, 1.0)
 		]), eye_col)
@@ -186,14 +234,19 @@ class _CyberSkullStrip extends Control:
 		for tx in [-3.0, 0.0, 3.0]:
 			draw_line(c + Vector2(tx, 7.5), c + Vector2(tx, 11.5), rim, 1.3)
 
-	func _draw_skull_outline(c: Vector2, col: Color) -> void:
-		var poly := PackedVector2Array([
+	func _skull_cranium_poly(c: Vector2) -> PackedVector2Array:
+		return PackedVector2Array([
 			c + Vector2(-11.0, -4.0),
 			c + Vector2(-8.0, -13.0),
 			c + Vector2(8.0, -13.0),
 			c + Vector2(11.0, -4.0),
+			c + Vector2(8.0, 5.0),
 			c + Vector2(6.0, 12.0),
 			c + Vector2(-6.0, 12.0),
-			c + Vector2(-11.0, -4.0),
+			c + Vector2(-8.0, 5.0),
 		])
+
+	func _draw_skull_outline(c: Vector2, col: Color) -> void:
+		var poly := _skull_cranium_poly(c)
+		poly.append(poly[0])
 		draw_polyline(poly, col, 1.4)
