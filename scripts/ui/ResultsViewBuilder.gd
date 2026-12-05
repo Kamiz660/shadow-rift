@@ -130,6 +130,52 @@ static func populate_results(
 	host.add_child(footer)
 
 
+static func animate_pop_in(owner_node: Node, panel: Control, stats_host: Control = null) -> Tween:
+	## Snappy reward-style pop-in: scales from 0.84 -> 1.06 overshoot -> 1.00 settle
+	## with a quick fade-in and staggered card pop for the tactical breakdown.
+	if panel == null:
+		return null
+	if not owner_node.is_inside_tree():
+		panel.modulate.a = 1.0
+		panel.scale = Vector2.ONE
+		return null
+	if panel.size.x < 10.0 or panel.size.y < 10.0:
+		panel.size = panel.get_combined_minimum_size()
+	panel.pivot_offset = panel.size * 0.5
+	panel.call_deferred("set", "pivot_offset", panel.size * 0.5)
+	panel.modulate.a = 0.0
+	panel.scale = Vector2(0.84, 0.84)
+
+	var tw := owner_node.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(panel, "scale", Vector2(1.06, 1.06), 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	if stats_host != null:
+		var cards: Array[Control] = []
+		for child in stats_host.get_children():
+			if child is _CyberSkullStrip:
+				cards.append(child as Control)
+			elif child is HBoxContainer or child is GridContainer:
+				for sub in child.get_children():
+					if sub is Control:
+						cards.append(sub as Control)
+		for i in range(cards.size()):
+			var c := cards[i]
+			var sz := c.size if (c.size.x > 4.0 and c.size.y > 4.0) else c.get_combined_minimum_size()
+			c.pivot_offset = sz * 0.5
+			c.scale = Vector2(0.86, 0.86)
+			c.modulate.a = 0.0
+			var delay := 0.04 + float(i) * 0.025
+			var c_tw := owner_node.create_tween()
+			c_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			c_tw.tween_interval(delay)
+			c_tw.tween_property(c, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			c_tw.parallel().tween_property(c, "scale", Vector2.ONE, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return tw
+
+
 static func _make_stat_card(
 	title: String,
 	value_text: String,

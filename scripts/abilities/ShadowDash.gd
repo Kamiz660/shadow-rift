@@ -118,6 +118,7 @@ func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
 				"source": "shadow_dash",
 				"is_mark_pop": bool(res["mark_popped"]),
 				"hit_pos": enemy_pos,
+				"attacker_pos": _dash_start_pos,
 			})
 		if bool(res["mark_popped"]):
 			if player.has_method("refill_ammo_full"):
@@ -128,7 +129,9 @@ func _check_dash_hits(from_pos: Vector2, to_pos: Vector2) -> void:
 			if not _reset_triggered_this_dash:
 				_reset_triggered_this_dash = true
 				_reset_chain_count += 1
-				GameEvents.emit_sfx("dash_reset")
+				GameEvents.emit_sfx("dash_reset_%d" % _reset_chain_count, 0.03)
+				if _reset_chain_count >= 2:
+					GameEvents.emit_sfx("parry_perfect", 0.04)
 				GameEvents.dash_reset_triggered.emit()
 		elif has_echo:
 			mark_system.apply_mark(enemy, balance.mark_duration, "shadow_echo")

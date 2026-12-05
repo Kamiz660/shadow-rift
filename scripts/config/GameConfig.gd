@@ -32,6 +32,18 @@ enum PlayerSkin {
 	NEON_WIREFRAME = 3,
 }
 
+enum BossVariant {
+	COMBINED_REGENT = 0,
+	APEX_CHIMERA = 1,
+	VOID_EXECUTIONER = 2,
+}
+
+enum CombatMusicMode {
+	OFF = 0,
+	SUBTLE = 1,
+	PROMINENT = 2,
+}
+
 const AREA_THEMES := {
 	1: {
 		"name": "Shadow Courtyard",

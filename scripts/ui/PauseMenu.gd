@@ -12,14 +12,23 @@ signal main_menu_requested()
 @onready var _panel: PanelContainer = $Center/Panel
 @onready var _master_slider: HSlider = $Center/Panel/VBox/SettingsGrid/MasterSlider
 @onready var _sfx_slider: HSlider = $Center/Panel/VBox/SettingsGrid/SfxSlider
+@onready var _music_slider: HSlider = $Center/Panel/VBox/SettingsGrid/MusicSlider
 @onready var _mute_check: CheckButton = $Center/Panel/VBox/SettingsGrid/MuteCheck
 @onready var _shake_check: CheckButton = $Center/Panel/VBox/SettingsGrid/ShakeCheck
 @onready var _tutorial_check: CheckButton = $Center/Panel/VBox/SettingsGrid/TutorialCheck
+@onready var _music_track_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/MusicTrackOption
+@onready var _rifle_sfx_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/RifleSfxOption
+@onready var _melee_sfx_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/MeleeSfxOption
+@onready var _rift_sfx_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/RiftSfxOption
+@onready var _dash_sfx_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/DashSfxOption
+@onready var _sfx_preset_opt: OptionButton = $Center/Panel/VBox/SettingsGrid/SfxPresetOption
 
 @onready var _layout_opt: OptionButton = $Center/Panel/VBox/DevGrid/LayoutOption
 @onready var _ult_opt: OptionButton = $Center/Panel/VBox/DevGrid/UltStyleOption
 @onready var _skin_opt: OptionButton = $Center/Panel/VBox/DevGrid/SkinOption
+@onready var _sync_enemy_skin_check: CheckButton = $Center/Panel/VBox/DevGrid/SyncEnemySkinCheck
 @onready var _arena_style_opt: OptionButton = $Center/Panel/VBox/DevGrid/ArenaStyleOption
+@onready var _boss_variant_opt: OptionButton = $Center/Panel/VBox/DevGrid/BossVariantOption
 @onready var _dmg_num_check: CheckButton = $Center/Panel/VBox/DevGrid/DmgNumCheck
 @onready var _debug_cone_check: CheckButton = $Center/Panel/VBox/DevGrid/DebugConeCheck
 @onready var _level_lbl: Label = $Center/Panel/VBox/DevGrid/DebugLevelLbl
@@ -59,6 +68,28 @@ func _ready() -> void:
 	_arena_style_opt.add_item("Auto (Obsidian -> Void)", GameConfig.ArenaVisualStyle.AUTO_BY_AREA)
 	_arena_style_opt.add_item("Style B: Reactive Void", GameConfig.ArenaVisualStyle.STYLE_B_REACTIVE_VOID)
 
+	_boss_variant_opt.clear()
+	_boss_variant_opt.add_item("Combined Regent (All Patterns)", GameConfig.BossVariant.COMBINED_REGENT)
+	_boss_variant_opt.add_item("Apex Chimera (Enemy Combos)", GameConfig.BossVariant.APEX_CHIMERA)
+	_boss_variant_opt.add_item("Void Executioner (Skill Rings)", GameConfig.BossVariant.VOID_EXECUTIONER)
+
+	_populate_music_tracks()
+	for sfx_opt in [_rifle_sfx_opt, _melee_sfx_opt, _rift_sfx_opt, _dash_sfx_opt]:
+		sfx_opt.clear()
+		sfx_opt.add_item("Classic", 0)
+		sfx_opt.add_item("Kinetic Pulse", 1)
+		sfx_opt.add_item("Heavy Rail", 2)
+		sfx_opt.add_item("Steel & Blade (Sekiro)", 3)
+		sfx_opt.add_item("Musical (Acoustic)", 4)
+
+	_sfx_preset_opt.clear()
+	_sfx_preset_opt.add_item("Steel & Blade (Sekiro)", 3)
+	_sfx_preset_opt.add_item("Musical (Acoustic)", 4)
+	_sfx_preset_opt.add_item("Heavy Rail", 2)
+	_sfx_preset_opt.add_item("Kinetic Pulse", 1)
+	_sfx_preset_opt.add_item("Classic", 0)
+	_sfx_preset_opt.add_item("Custom (Mixed)", -1)
+
 	_level_opt.clear()
 	_level_opt.add_item("Area 1: Shadow Courtyard", 1)
 	_level_opt.add_item("Area 2: Abyssal Vault", 2)
@@ -69,6 +100,23 @@ func _ready() -> void:
 	UITheme.style_button(_jump_btn, "primary")
 
 	sync_from_state()
+
+
+func _populate_music_tracks() -> void:
+	_music_track_opt.clear()
+	var tracks := [
+		["Auto (Area / Boss)", "auto"],
+		["Reactive Score (Am Acoustic)", "reactive_score"],
+		["Shadow Protocol (Combat)", "combat"],
+		["Crimson Circuit (Void)", "void_combat"],
+		["Sovereign Boss Theme", "boss"],
+		["Ronin Shamisen Protocol", "ronin_shamisen"],
+		["Breakcore Overdrive", "breakcore_overdrive"],
+		["Obsidian Cipher (Menu)", "menu"],
+	]
+	for idx in range(tracks.size()):
+		_music_track_opt.add_item(tracks[idx][0], idx)
+		_music_track_opt.set_item_metadata(idx, tracks[idx][1])
 
 
 func open_animated(from_main_menu: bool = false) -> void:
@@ -118,6 +166,7 @@ func close_animated(on_done: Callable) -> void:
 func sync_from_state() -> void:
 	_master_slider.set_value_no_signal(AudioManager.master_volume)
 	_sfx_slider.set_value_no_signal(AudioManager.sfx_volume)
+	_music_slider.set_value_no_signal(AudioManager.music_volume)
 	_mute_check.set_pressed_no_signal(AudioManager.muted)
 	_shake_check.set_pressed_no_signal(GameEvents.screen_shake_enabled)
 	_tutorial_check.set_pressed_no_signal(GameEvents.tutorial_enabled)
@@ -125,9 +174,21 @@ func sync_from_state() -> void:
 	_layout_opt.select(clampi(GameEvents.hud_layout_preset, 0, 2))
 	_ult_opt.select(clampi(GameEvents.ult_meter_style, 0, 1))
 	_skin_opt.select(clampi(GameEvents.player_skin, 0, 3))
+	_sync_enemy_skin_check.set_pressed_no_signal(GameEvents.sync_enemy_skins)
 	_select_option_by_id(_arena_style_opt, GameEvents.arena_visual_style)
+	_select_option_by_id(_boss_variant_opt, GameEvents.boss_variant)
 	_dmg_num_check.set_pressed_no_signal(GameEvents.show_damage_numbers)
 	_debug_cone_check.set_pressed_no_signal(GameEvents.show_debug_cones)
+
+	_rifle_sfx_opt.select(clampi(AudioManager.sfx_rifle_variant, 0, 4))
+	_melee_sfx_opt.select(clampi(AudioManager.sfx_melee_variant, 0, 4))
+	_rift_sfx_opt.select(clampi(AudioManager.sfx_rift_variant, 0, 4))
+	_dash_sfx_opt.select(clampi(AudioManager.sfx_dash_variant, 0, 4))
+	_select_option_by_id(_sfx_preset_opt, AudioManager.get_unified_attack_sfx_variant())
+	for i in range(_music_track_opt.item_count):
+		if str(_music_track_opt.get_item_metadata(i)) == AudioManager.music_track_override:
+			_music_track_opt.select(i)
+			break
 
 
 func _select_option_by_id(opt: OptionButton, target_id: int) -> void:
@@ -151,8 +212,38 @@ func _on_audio_changed(_val: Variant = null) -> void:
 	AudioManager.set_audio_settings(
 		_master_slider.value,
 		_sfx_slider.value,
-		_mute_check.button_pressed
+		_mute_check.button_pressed,
+		_music_slider.value
 	)
+	_save_all_settings()
+
+
+func _on_sfx_variant_selected(_idx: int, preview_cue: String) -> void:
+	AudioManager.set_attack_sfx_variants(
+		_rifle_sfx_opt.get_selected_id(),
+		_melee_sfx_opt.get_selected_id(),
+		_rift_sfx_opt.get_selected_id(),
+		_dash_sfx_opt.get_selected_id()
+	)
+	_select_option_by_id(_sfx_preset_opt, AudioManager.get_unified_attack_sfx_variant())
+	AudioManager.play_sfx(preview_cue, 0.03)
+	_save_all_settings()
+
+
+func _on_sfx_preset_selected(idx: int) -> void:
+	var preset_id := _sfx_preset_opt.get_item_id(idx)
+	if preset_id < 0:
+		return
+	AudioManager.set_all_attack_sfx_variant(preset_id)
+	for sfx_opt in [_rifle_sfx_opt, _melee_sfx_opt, _rift_sfx_opt, _dash_sfx_opt]:
+		_select_option_by_id(sfx_opt, preset_id)
+	AudioManager.play_sfx("attack_throw", 0.03)
+	_save_all_settings()
+
+
+func _on_music_track_selected(idx: int) -> void:
+	var track_id := str(_music_track_opt.get_item_metadata(idx))
+	AudioManager.set_music_track_override(track_id, true)
 	_save_all_settings()
 
 
@@ -161,7 +252,9 @@ func _on_dev_option_changed(_val: Variant = null) -> void:
 		"hud_layout_preset": _layout_opt.get_selected_id(),
 		"ult_meter_style": _ult_opt.get_selected_id(),
 		"player_skin": _skin_opt.get_selected_id(),
+		"sync_enemy_skins": _sync_enemy_skin_check.button_pressed,
 		"arena_visual_style": _arena_style_opt.get_selected_id(),
+		"boss_variant": _boss_variant_opt.get_selected_id(),
 		"show_damage_numbers": _dmg_num_check.button_pressed,
 		"show_debug_cones": _debug_cone_check.button_pressed,
 		"screen_shake_enabled": _shake_check.button_pressed,

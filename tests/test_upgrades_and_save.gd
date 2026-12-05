@@ -67,3 +67,33 @@ func test_save_system_persists_ult_charge_to_temp_file() -> void:
 	assert_true(SaveSystem.load_has_played(temp_path), "has_played flag should persist")
 	if FileAccess.file_exists(temp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+
+
+func test_audio_manager_music_tracks_and_settings_persistence() -> void:
+	for track_file in ["menu_theme.ogg", "combat_theme.ogg", "void_combat_theme.ogg", "boss_theme.ogg"]:
+		var path := "res://assets/audio/music/%s" % track_file
+		assert_true(ResourceLoader.exists(path), "Expected music track: %s" % path)
+		var stream := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamOggVorbis
+		assert_true(stream != null, "Music track must load as AudioStreamOggVorbis: %s" % path)
+		assert_true(stream.loop, "Music track must have seamless loop enabled in .import: %s" % path)
+		assert_gt(stream.get_length(), 45.0, "Music track should be a full composed loop (>45s): %s" % path)
+
+	var temp_path := "user://test_audio_settings_tmp.cfg"
+	var settings := {
+		"master_volume": 0.9,
+		"sfx_volume": 0.8,
+		"music_volume": 0.65,
+		"muted": false,
+	}
+	assert_eq(SaveSystem.save_settings(settings, temp_path), OK)
+	var loaded := SaveSystem.load_settings(temp_path)
+	assert_true(absf(float(loaded.get("music_volume", 0.0)) - 0.65) < 0.001, "music_volume should persist via SaveSystem")
+	if FileAccess.file_exists(temp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+
+	var pause_packed := ResourceLoader.load("res://scenes/ui/PauseMenu.tscn") as PackedScene
+	assert_true(pause_packed != null, "PauseMenu.tscn must load cleanly")
+	var pause_inst := pause_packed.instantiate()
+	track(pause_inst)
+	var music_slider := pause_inst.get_node_or_null("Center/Panel/VBox/SettingsGrid/MusicSlider") as HSlider
+	assert_true(music_slider != null, "PauseMenu must expose MusicSlider in SettingsGrid")

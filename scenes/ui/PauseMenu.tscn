@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://scripts/ui/PauseMenu.gd" id="1_pm"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pm"]
-content_margin_left = 26.0
-content_margin_top = 22.0
-content_margin_right = 26.0
-content_margin_bottom = 22.0
+content_margin_left = 22.0
+content_margin_top = 16.0
+content_margin_right = 22.0
+content_margin_bottom = 16.0
 bg_color = Color(0.05, 0.07, 0.14, 0.94)
 border_width_left = 2
 border_width_top = 2
@@ -20,7 +20,7 @@ corner_radius_bottom_left = 14
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
-layer = 30
+layer = 50
 script = ExtResource("1_pm")
 
 [node name="Backdrop" type="ColorRect" parent="."]
@@ -39,32 +39,32 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(560, 0)
+custom_minimum_size = Vector2(920, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_pm")
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "PAUSED & SETTINGS"
 horizontal_alignment = 1
 
 [node name="SettingsHeader" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8, 0.85, 0.96, 1)
-theme_override_font_sizes/font_size = 15
-text = "Audio & Feel"
+theme_override_font_sizes/font_size = 14
+text = "Audio, Tracks & Attack Sound Effects"
 
 [node name="SettingsGrid" type="GridContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 8
-columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
+columns = 4
 
 [node name="MasterLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
 layout_mode = 2
@@ -72,11 +72,20 @@ size_flags_horizontal = 3
 text = "Master Volume"
 
 [node name="MasterSlider" type="HSlider" parent="Center/Panel/VBox/SettingsGrid"]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.05
 value = 0.85
+
+[node name="MusicTrackLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Music Track"
+
+[node name="MusicTrackOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
 
 [node name="SfxLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
 layout_mode = 2
@@ -84,11 +93,41 @@ size_flags_horizontal = 3
 text = "SFX Volume"
 
 [node name="SfxSlider" type="HSlider" parent="Center/Panel/VBox/SettingsGrid"]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 max_value = 1.0
 step = 0.05
 value = 0.85
+
+[node name="RifleSfxLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rifle SFX (LMB)"
+
+[node name="RifleSfxOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
+[node name="MusicLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Music Volume"
+
+[node name="MusicSlider" type="HSlider" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+max_value = 1.0
+step = 0.05
+value = 0.7
+
+[node name="MeleeSfxLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Melee Slash SFX"
+
+[node name="MeleeSfxOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
 
 [node name="MuteLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
 layout_mode = 2
@@ -96,6 +135,15 @@ size_flags_horizontal = 3
 text = "Mute All Audio"
 
 [node name="MuteCheck" type="CheckButton" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+
+[node name="RiftSfxLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Rift Dagger SFX (Q)"
+
+[node name="RiftSfxOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
 layout_mode = 2
 
 [node name="ShakeLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
@@ -107,6 +155,15 @@ text = "Screen Shake"
 layout_mode = 2
 button_pressed = true
 
+[node name="DashSfxLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Shadow Dash SFX"
+
+[node name="DashSfxOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
 [node name="TutorialLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -116,28 +173,37 @@ text = "Show Tutorial Next Run"
 layout_mode = 2
 button_pressed = true
 
+[node name="SfxPresetLbl" type="Label" parent="Center/Panel/VBox/SettingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Sound Pack Preset"
+
+[node name="SfxPresetOption" type="OptionButton" parent="Center/Panel/VBox/SettingsGrid"]
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
 [node name="Sep" type="HSeparator" parent="Center/Panel/VBox"]
 layout_mode = 2
 
 [node name="DevHeader" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.72, 0.3, 1)
-theme_override_font_sizes/font_size = 15
-text = "Dev Options — Live UI Switcher"
+theme_override_font_sizes/font_size = 14
+text = "Visuals, Skins & Boss Lab"
 
 [node name="DevGrid" type="GridContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 8
-columns = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
+columns = 4
 
 [node name="LayoutLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "HUD Layout Preset"
+text = "HUD Layout"
 
 [node name="LayoutOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(215, 0)
 layout_mode = 2
 
 [node name="UltStyleLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
@@ -146,7 +212,7 @@ size_flags_horizontal = 3
 text = "Ult Meter Style"
 
 [node name="UltStyleOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(215, 0)
 layout_mode = 2
 
 [node name="SkinLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
@@ -155,7 +221,15 @@ size_flags_horizontal = 3
 text = "Character Skin"
 
 [node name="SkinOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
+[node name="SyncEnemySkinLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Sync Enemy Skins"
+
+[node name="SyncEnemySkinCheck" type="CheckButton" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 
 [node name="ArenaStyleLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
@@ -164,13 +238,22 @@ size_flags_horizontal = 3
 text = "Arena Visual Style"
 
 [node name="ArenaStyleOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(215, 0)
+layout_mode = 2
+
+[node name="BossVariantLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Boss AI Variant"
+
+[node name="BossVariantOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid"]
+custom_minimum_size = Vector2(215, 0)
 layout_mode = 2
 
 [node name="DmgNumLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Floating Damage Numbers"
+text = "Damage Numbers"
 
 [node name="DmgNumCheck" type="CheckButton" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
@@ -178,7 +261,7 @@ layout_mode = 2
 [node name="DebugConeLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Show Backstab & Stab Cones"
+text = "Backstab Cones"
 
 [node name="DebugConeCheck" type="CheckButton" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
@@ -186,51 +269,60 @@ layout_mode = 2
 [node name="DebugLevelLbl" type="Label" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Debug Jump to Level"
+text = "Debug Jump Level"
 
 [node name="DebugLevelRow" type="HBoxContainer" parent="Center/Panel/VBox/DevGrid"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="LevelOption" type="OptionButton" parent="Center/Panel/VBox/DevGrid/DebugLevelRow"]
-custom_minimum_size = Vector2(174, 0)
+custom_minimum_size = Vector2(158, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="JumpBtn" type="Button" parent="Center/Panel/VBox/DevGrid/DebugLevelRow"]
-custom_minimum_size = Vector2(58, 0)
+custom_minimum_size = Vector2(52, 0)
 layout_mode = 2
 text = "Go"
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="ResumeButton" type="Button" parent="Center/Panel/VBox/Buttons"]
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 text = "Resume"
 
 [node name="RetryButton" type="Button" parent="Center/Panel/VBox/Buttons"]
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 text = "Retry Run"
 
 [node name="MenuButton" type="Button" parent="Center/Panel/VBox/Buttons"]
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(140, 38)
 layout_mode = 2
 text = "Main Menu"
 
 [connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/MasterSlider" to="." method="_on_audio_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/MusicTrackOption" to="." method="_on_music_track_selected"]
 [connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/SfxSlider" to="." method="_on_audio_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/RifleSfxOption" to="." method="_on_sfx_variant_selected" binds= ["attack_throw"]]
+[connection signal="value_changed" from="Center/Panel/VBox/SettingsGrid/MusicSlider" to="." method="_on_audio_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/MeleeSfxOption" to="." method="_on_sfx_variant_selected" binds= ["stab_hit"]]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/MuteCheck" to="." method="_on_audio_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/RiftSfxOption" to="." method="_on_sfx_variant_selected" binds= ["rift_blink"]]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/ShakeCheck" to="." method="_on_dev_option_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/DashSfxOption" to="." method="_on_sfx_variant_selected" binds= ["dash"]]
 [connection signal="toggled" from="Center/Panel/VBox/SettingsGrid/TutorialCheck" to="." method="_on_dev_option_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/SettingsGrid/SfxPresetOption" to="." method="_on_sfx_preset_selected"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/LayoutOption" to="." method="_on_dev_option_changed"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/UltStyleOption" to="." method="_on_dev_option_changed"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/SkinOption" to="." method="_on_dev_option_changed"]
+[connection signal="toggled" from="Center/Panel/VBox/DevGrid/SyncEnemySkinCheck" to="." method="_on_dev_option_changed"]
 [connection signal="item_selected" from="Center/Panel/VBox/DevGrid/ArenaStyleOption" to="." method="_on_dev_option_changed"]
+[connection signal="item_selected" from="Center/Panel/VBox/DevGrid/BossVariantOption" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DmgNumCheck" to="." method="_on_dev_option_changed"]
 [connection signal="toggled" from="Center/Panel/VBox/DevGrid/DebugConeCheck" to="." method="_on_dev_option_changed"]
 [connection signal="pressed" from="Center/Panel/VBox/DevGrid/DebugLevelRow/JumpBtn" to="." method="_on_jump_pressed"]

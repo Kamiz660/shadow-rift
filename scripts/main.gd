@@ -22,7 +22,7 @@ extends Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for gameplay_node in [_arena, _run_manager, _wave_manager, _tutorial_manager, _ability_manager, _hud, _tutorial_overlay]:
+	for gameplay_node in [_arena, _run_manager, _wave_manager, _tutorial_manager, _ability_manager, _hud, _tutorial_overlay, _transition_overlay]:
 		if gameplay_node != null:
 			gameplay_node.process_mode = Node.PROCESS_MODE_PAUSABLE
 	ControlsConfig.ensure_actions_registered()
@@ -89,11 +89,7 @@ func _load_persisted_settings() -> void:
 	if saved.is_empty():
 		return
 	GameEvents.apply_settings(saved)
-	AudioManager.set_audio_settings(
-		float(saved.get("master_volume", 0.85)),
-		float(saved.get("sfx_volume", 0.85)),
-		bool(saved.get("muted", false))
-	)
+	AudioManager.apply_audio_settings(saved)
 
 
 func _hide_all_overlays() -> void:
@@ -108,6 +104,8 @@ func _hide_all_overlays() -> void:
 func _return_to_menu() -> void:
 	Engine.time_scale = 1.0
 	get_tree().paused = false
+	_transition_overlay.cancel_transition()
+	_run_manager.cancel_pending_transition()
 	_wave_manager.stop()
 	_tutorial_manager.cancel_tutorial()
 	_arena.clear_arena_objects()
@@ -131,6 +129,7 @@ func _new_run_game() -> void:
 
 
 func _start_game(force_skip_tutorial: bool, force_tutorial: bool, start_area: int = 1, start_boss: bool = false) -> void:
+	_transition_overlay.cancel_transition()
 	_tutorial_manager.cancel_tutorial()
 	_hide_all_overlays()
 	_hud.show()
@@ -140,6 +139,7 @@ func _start_game(force_skip_tutorial: bool, force_tutorial: bool, start_area: in
 
 
 func _on_debug_jump_requested(area_index: int, start_boss: bool) -> void:
+	_transition_overlay.cancel_transition()
 	_pause_menu.hide()
 	_hide_all_overlays()
 	_hud.show()
@@ -180,6 +180,7 @@ func _resume_from_pause() -> void:
 	_pause_menu.close_animated(func() -> void:
 		get_tree().paused = false
 		_run_manager.state = _run_manager.resume_state
+		_run_manager.flush_pending_transition()
 		GameEvents.run_state_changed.emit("PLAYING" if _run_manager.state == RunManager.RunState.PLAYING else "TUTORIAL")
 		_arena.reticle.set_active(true)
 	)

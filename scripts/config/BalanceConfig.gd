@@ -77,8 +77,11 @@ extends Resource
 @export var blade_storm_damage_per_tick: float = 20.0
 
 @export_group("Enemies - Scaling")
-@export var enemy_area_hp_scale: float = 0.22
-@export var enemy_area_damage_scale: float = 0.12
+@export var enemy_area_hp_scale: float = 0.34
+@export var enemy_area_damage_scale: float = 0.16
+@export var enemy_area_cadence_scale: float = 0.08
+@export var area45_nonboss_slowdown: float = 1.38
+@export var boss_summon_hp_scale: float = 0.45
 
 @export_group("Enemies - MeleeHunter")
 @export var melee_hunter_hp: float = 55.0
@@ -112,28 +115,30 @@ extends Resource
 @export var sniper_damage: float = 26.0
 
 @export_group("Enemies - HeavyGuardian")
-@export var heavy_guardian_hp: float = 195.0
-@export var heavy_guardian_speed: float = 56.0
+@export var heavy_guardian_hp: float = 245.0
+@export var heavy_guardian_speed: float = 62.0
 @export var heavy_guardian_damage: float = 32.0
-@export var heavy_guardian_turn_speed: float = 0.95
-@export var heavy_guardian_attack_cooldown: float = 3.2
-@export var heavy_guardian_telegraph_duration: float = 1.45
+@export var heavy_guardian_turn_speed: float = 1.1
+@export var heavy_guardian_attack_cooldown: float = 2.55
+@export var heavy_guardian_telegraph_duration: float = 1.75
 @export var heavy_guardian_slam_radius: float = 165.0
-@export var heavy_guardian_recover_duration: float = 1.25
-@export var final_boss_hp_multiplier: float = 2.8
-@export var final_boss_slam_radius: float = 210.0
+@export var heavy_guardian_recover_duration: float = 1.0
+@export var final_boss_hp_multiplier: float = 3.6
+@export var final_boss_damage_multiplier: float = 0.65
+@export var final_boss_slam_radius: float = 215.0
 
 @export_group("Enemies - VoidCleaver")
-@export var void_cleaver_hp: float = 105.0
-@export var void_cleaver_speed: float = 88.0
+@export var void_cleaver_hp: float = 136.0
+@export var void_cleaver_speed: float = 96.0
 @export var void_cleaver_damage: float = 28.0
-@export var void_cleaver_turn_speed: float = 1.35
-@export var void_cleaver_attack_cooldown: float = 2.6
-@export var void_cleaver_telegraph_duration: float = 1.30
+@export var void_cleaver_turn_speed: float = 1.45
+@export var void_cleaver_attack_cooldown: float = 2.0
+@export var void_cleaver_telegraph_duration: float = 1.05
 @export var void_cleaver_cleave_radius: float = 165.0
 @export var void_cleaver_cleave_angle_deg: float = 128.0
-@export var void_cleaver_recover_duration: float = 1.20
-@export var void_cleaver_jump_speed: float = 310.0
+@export var void_cleaver_recover_duration: float = 0.90
+@export var void_cleaver_jump_speed: float = 420.0
+@export var void_cleaver_jump_cooldown: float = 3.1
 
 @export_group("Pickups, Pacing & Economy")
 @export var area_intro_breather: float = 1.25

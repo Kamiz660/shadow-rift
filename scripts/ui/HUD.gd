@@ -11,7 +11,7 @@ const VIGNETTE_SHADER := preload("res://assets/shaders/danger_vignette.gdshader"
 
 const SKILL_TOOLTIPS := [
 	{"title": "Skill 1 — Rift Blade [Q]", "desc": "Fast throw slowing into a dropped blade with AoE ring. Press [Q] to blink+slide grab, or walk over AoE for 40% CD refund."},
-	{"title": "Skill 2 — Hunter Dart [E]", "desc": "Holds 2 charges. Fires a needle dart that Marks foes (+40% vs Marked). Sole source of Marks."},
+	{"title": "Skill 2 — Hunter Harpoon [E]", "desc": "Holds 2 charges. Hurls a barbed penetrating javelin that skewers all foes in a line & Marks them (+40% vs Marked)."},
 	{"title": "Skill 3 — Shadow Dash [SPACE]", "desc": "Clean dash line with i-frames. Dashing foes empowers next hit & reloads +3 Bullets (full 6 + Dash reset on Marked pop!)."},
 	{"title": "Ult — Blade Storm [R]", "desc": "Fills via hits, kills & Mark pops (carries over death). AoE spinning blades + unlimited Dashes!"},
 ]
@@ -26,6 +26,12 @@ var _prev_available: Array[bool] = [true, true, true, false]
 var _ready_flash: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
 var _hp_ratio: float = 1.0
+var _hp_trail_ratio: float = 1.0
+var _hp_trail_hold: float = 0.0
+var _hp_bar_flash: float = 0.0
+var _hp_fill_style: StyleBoxFlat = null
+var _vitals_panel_style: StyleBoxFlat = null
+var _hp_trail_rect: ColorRect = null
 var _damage_vignette_flash: float = 0.0
 var _vignette_mat: ShaderMaterial = null
 var _ult_liquid_mat: ShaderMaterial = null
@@ -60,11 +66,19 @@ var _ammo_max: int = 6
 
 func _ready() -> void:
 	_vitals_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BORDER_SUBTLE, 12.0, 7.0, 9, 1))
+	_vitals_panel_style = _vitals_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_area_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BORDER_SUBTLE, 14.0, 6.0, 8, 1))
 	_boss_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.95, 0.3, 0.4, 0.55), 16.0, 8.0, 8, 1))
 	_tooltip_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(UITheme.BORDER_FOCUS, 12.0, 8.0, 8, 1))
 
 	UITheme.style_progress_bar(_hp_bar, Color("#22c55e"))
+	_hp_fill_style = _hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	_hp_trail_rect = ColorRect.new()
+	_hp_trail_rect.name = "HpDamageTrail"
+	_hp_trail_rect.color = Color("#fff1f2")
+	_hp_trail_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_trail_rect.visible = false
+	_hp_bar.add_child(_hp_trail_rect)
 	UITheme.style_progress_bar(_boss_bar, Color("#e11d48"), Color("#120912"))
 	_boss_fill_style = _boss_bar.get_theme_stylebox("fill") as StyleBoxFlat
 
@@ -110,6 +124,7 @@ func bind_ability_manager(mgr: AbilityManager) -> void:
 func _process(delta: float) -> void:
 	_pulse += delta
 	_update_vignette(delta)
+	_update_hp_bar_fx(delta)
 	_update_boss_bar()
 	if visible and _ability_manager != null:
 		_refresh_skill_slots(delta)
@@ -261,8 +276,16 @@ func _draw_slot_icon(ctrl: Control, idx: int, col: Color) -> void:
 			ctrl.draw_arc(Vector2.ZERO, 14.0, 0.3, PI * 1.45, 20, Color(col, 0.8), 1.8)
 		1:
 			ctrl.draw_circle(Vector2.ZERO, 17.0, Color(col, 0.14))
-			ctrl.draw_line(Vector2(-13, 5), Vector2(12, -7), col, 3.4)
-			ctrl.draw_line(Vector2(-6, 12), Vector2(13, 3), Color("#38bdf8"), 2.4)
+			# Barbed Cyber-Harpoon icon
+			ctrl.draw_line(Vector2(-15, 11), Vector2(13, -11), Color.WHITE, 2.6)
+			var barb := PackedVector2Array([
+				Vector2(15, -13),
+				Vector2(2, -12),
+				Vector2(6, -6),
+				Vector2(12, -2),
+			])
+			ctrl.draw_colored_polygon(barb, col)
+			ctrl.draw_line(Vector2(-15, 7), Vector2(-10, 12), Color("#38bdf8"), 2.2)
 		2:
 			ctrl.draw_circle(Vector2.ZERO, 17.0, Color(col, 0.14))
 			var pts := PackedVector2Array([Vector2(14, 0), Vector2(-5, -10), Vector2(-1, 0), Vector2(-5, 10)])
@@ -471,13 +494,45 @@ func _on_slot_unhovered() -> void:
 	_tooltip_panel.hide()
 
 
+func _update_hp_bar_fx(delta: float) -> void:
+	_hp_bar_flash = maxf(0.0, _hp_bar_flash - delta * 5.2)
+	if _hp_trail_hold > 0.0:
+		_hp_trail_hold = maxf(0.0, _hp_trail_hold - delta)
+	elif _hp_trail_ratio > _hp_ratio:
+		_hp_trail_ratio = maxf(_hp_ratio, _hp_trail_ratio - delta * 0.68)
+	else:
+		_hp_trail_ratio = _hp_ratio
+
+	if _hp_fill_style != null:
+		var base_fill := Color("#ef4444") if _hp_ratio < 0.30 else Color("#22c55e")
+		_hp_fill_style.bg_color = base_fill.lerp(Color.WHITE, _hp_bar_flash)
+	if _vitals_panel_style != null:
+		_vitals_panel_style.border_color = UITheme.BORDER_SUBTLE.lerp(Color.WHITE, _hp_bar_flash)
+	if _hp_trail_rect != null and _hp_bar != null:
+		var chunk := _hp_trail_ratio - _hp_ratio
+		if chunk > 0.002 and _hp_bar.size.x > 4.0:
+			_hp_trail_rect.visible = true
+			_hp_trail_rect.position = Vector2(_hp_ratio * _hp_bar.size.x, 1.0)
+			_hp_trail_rect.size = Vector2(maxf(2.0, chunk * _hp_bar.size.x), maxf(2.0, _hp_bar.size.y - 2.0))
+			_hp_trail_rect.color = Color("#ffffff").lerp(Color("#fb7185"), 1.0 - _hp_bar_flash * 0.7)
+		else:
+			_hp_trail_rect.visible = false
+	if _hp_bar != null:
+		_hp_bar.modulate = Color.WHITE.lerp(Color(1.65, 1.65, 1.65, 1.0), _hp_bar_flash)
+
+
 func _on_player_damaged(new_hp: float, max_hp: float) -> void:
 	_damage_vignette_flash = 0.85
+	_hp_bar_flash = 1.0
+	_hp_trail_ratio = maxf(_hp_trail_ratio, _hp_ratio)
+	_hp_trail_hold = 0.14
 	_on_hp_changed(new_hp, max_hp)
 
 
 func _on_hp_changed(new_hp: float, max_hp: float) -> void:
 	_hp_ratio = clampf(new_hp / maxf(1.0, max_hp), 0.0, 1.0)
+	if _hp_ratio > _hp_trail_ratio:
+		_hp_trail_ratio = _hp_ratio
 	_hp_bar.max_value = maxf(1.0, max_hp)
 	_hp_bar.value = new_hp
 	_hp_label.text = "%d / %d" % [roundi(new_hp), roundi(max_hp)]

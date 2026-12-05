@@ -24,6 +24,8 @@ var _ability_manager: AbilityManager = null
 var _wave_manager: WaveManager = null
 var _tutorial_manager: TutorialManager = null
 var _hitstop_active: bool = false
+var _transition_id: int = 0
+var _pending_transition_done: Callable = Callable()
 
 
 func setup(p_arena: Arena, p_ability_mgr: AbilityManager, p_wave_mgr: WaveManager, p_tut_mgr: TutorialManager) -> void:
@@ -55,7 +57,20 @@ func setup(p_arena: Arena, p_ability_mgr: AbilityManager, p_wave_mgr: WaveManage
 
 func _process(delta: float) -> void:
 	if state == RunState.PLAYING:
+		flush_pending_transition()
 		metrics.tick(delta)
+
+
+func cancel_pending_transition() -> void:
+	_transition_id += 1
+	_pending_transition_done = Callable()
+
+
+func flush_pending_transition() -> void:
+	if state == RunState.PLAYING and _pending_transition_done.is_valid():
+		var cb := _pending_transition_done
+		_pending_transition_done = Callable()
+		cb.call()
 
 
 func start_new_run(
@@ -64,6 +79,7 @@ func start_new_run(
 	start_area_override: int = 1,
 	start_boss_override: bool = false
 ) -> void:
+	cancel_pending_transition()
 	Engine.time_scale = 1.0
 	_hitstop_active = false
 	get_tree().paused = false
@@ -112,6 +128,7 @@ func start_new_run(
 func jump_to_area(area_index: int, start_boss: bool = false) -> void:
 	if _arena == null or _wave_manager == null or _ability_manager == null:
 		return
+	cancel_pending_transition()
 	Engine.time_scale = 1.0
 	_hitstop_active = false
 	get_tree().paused = false
@@ -171,6 +188,8 @@ func _advance_to_next_area() -> void:
 
 
 func _enter_area_with_transition(area_idx: int, play_rebirth: bool, starting_wave_idx: int = 0) -> void:
+	cancel_pending_transition()
+	var tid := _transition_id
 	var theme := GameConfig.get_area_theme(area_idx)
 	state = RunState.PLAYING
 	resume_state = RunState.PLAYING
@@ -178,19 +197,31 @@ func _enter_area_with_transition(area_idx: int, play_rebirth: bool, starting_wav
 	_arena.player.set_controls_enabled(false)
 
 	var on_mid := func() -> void:
+		if tid != _transition_id:
+			return
 		_arena.clear_arena_objects()
 		_ability_manager.reset_between_areas()
 		_arena.player.global_position = GameConfig.ARENA_RECT.get_center()
 		GameEvents.area_started.emit(area_idx, theme)
 
-	var on_done := func() -> void:
-		if state != RunState.PLAYING:
+	var finish_entry := func() -> void:
+		if tid != _transition_id:
 			return
 		_arena.player.set_controls_enabled(true)
 		if play_rebirth:
 			_arena.player.play_rebirth()
 		GameEvents.run_state_changed.emit("PLAYING")
 		_wave_manager.start_area(area_idx, balance.area_intro_breather, starting_wave_idx)
+
+	var on_done := func() -> void:
+		if tid != _transition_id:
+			return
+		if state == RunState.PAUSED:
+			_pending_transition_done = finish_entry
+			return
+		if state != RunState.PLAYING:
+			return
+		finish_entry.call()
 
 	area_transition_requested.emit(area_idx, theme, on_mid, on_done)
 

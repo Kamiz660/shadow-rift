@@ -28,6 +28,7 @@ var _glow_sprite: Sprite2D = null
 var _dash_empower_mult: float = 1.0
 var _size_scale: float = 1.0
 var _landed_shot: bool = false
+var _pierce_count: int = 0
 
 
 func configure(opts: Dictionary) -> void:
@@ -83,10 +84,10 @@ func _apply_hitbox_radius() -> void:
 
 func _setup_trail_and_glow() -> void:
 	if _trail_line == null:
-		var w := 4.8 if kind == "hunter" else (8.5 if kind == "enemy_sniper" else (7.0 if not is_player else 4.2))
+		var w := 7.4 if kind == "hunter" else (8.5 if kind == "enemy_sniper" else (7.0 if not is_player else 4.2))
 		_trail_line = ProceduralTextures.create_tapered_trail(
 			w,
-			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.85 if kind == "enemy_sniper" else 0.72),
+			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.88 if (kind == "enemy_sniper" or kind == "hunter") else 0.72),
 			Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.0),
 			true
 		)
@@ -99,7 +100,7 @@ func _setup_trail_and_glow() -> void:
 		_glow_sprite = Sprite2D.new()
 		_glow_sprite.texture = ProceduralTextures.get_soft_disc_texture(32)
 		_glow_sprite.material = add_mat
-		var g_s := 0.56 if kind == "hunter" else (0.78 if kind == "enemy_sniper" else (0.62 if not is_player else (0.62 if _dash_empower_mult > 1.01 else 0.42)))
+		var g_s := 0.72 if kind == "hunter" else (0.78 if kind == "enemy_sniper" else (0.62 if not is_player else (0.62 if _dash_empower_mult > 1.01 else 0.42)))
 		_glow_sprite.scale = Vector2(g_s, g_s)
 		_glow_sprite.modulate = Color(_trail_color.r, _trail_color.g, _trail_color.b, 0.48)
 		add_child(_glow_sprite)
@@ -111,7 +112,8 @@ func _physics_process(delta: float) -> void:
 	_traveled += step
 
 	var updated := PackedVector2Array([global_position])
-	for i in range(mini(_trail_points.size(), 9)):
+	var max_pts := 14 if kind == "hunter" else 9
+	for i in range(mini(_trail_points.size(), max_pts)):
 		updated.append(_trail_points[i])
 	_trail_points = updated
 	if _trail_line != null:
@@ -166,9 +168,14 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 		DamageSystem.apply_hit(enemy, dmg, {
 			"source": "hunter_dagger",
 			"hit_pos": enemy.global_position,
+			"attacker_pos": global_position - direction * 20.0,
 		})
-		GameEvents.emit_vfx("hit", enemy.global_position, {"kind": "hunter"})
-		GameEvents.emit_sfx("mark_apply")
+		_pierce_count += 1
+		# Penetration exit shockwave bursting out the rear of the skewered target
+		GameEvents.emit_vfx("hit", enemy.global_position + direction * 22.0, {"kind": "hunter_pierce", "dir": direction})
+		GameEvents.emit_sfx("harpoon_pierce_%d" % _pierce_count, 0.04)
+		GameEvents.emit_sfx("mark_apply", 0.04)
+		GameEvents.emit_shake(3.4, 0.09)
 		return
 
 	# Normal Attack projectile dagger: checks close-range Stab + rear-cone Backstab
@@ -192,6 +199,7 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 		"is_backstab": is_bs,
 		"is_empowered": is_emp,
 		"hit_pos": enemy.global_position,
+		"attacker_pos": global_position - direction * 20.0,
 	})
 	if is_bs or is_emp:
 		GameEvents.emit_vfx("backstab_crit" if is_bs else "hit", enemy.global_position, {"dir": direction, "kind": "mark_pop" if is_emp else "normal"})
@@ -208,25 +216,39 @@ func _resolve_player_hit(enemy: Node2D) -> void:
 func _draw() -> void:
 	if is_player:
 		if kind == "hunter":
-			# Sleek needle-pointed Throwing Dart with long slim shaft & wide swept stabilizer fins
+			# Barbed 64px Cyber-Harpoon / Javelin with wicked reverse barbs, lance spine & supersonic slipstream
 			var shaft := PackedVector2Array([
-				Vector2(21.0, 0.0),
-				Vector2(5.0, -2.5),
-				Vector2(-15.0, -2.0),
-				Vector2(-19.0, 0.0),
-				Vector2(-15.0, 2.0),
-				Vector2(5.0, 2.5),
+				Vector2(32.0, 0.0),
+				Vector2(18.0, -3.6),
+				Vector2(-28.0, -2.6),
+				Vector2(-33.0, 0.0),
+				Vector2(-28.0, 2.6),
+				Vector2(18.0, 3.6),
 			])
 			draw_colored_polygon(shaft, _color)
+			# Wicked double-barbed harpoon head
+			var barb_head := PackedVector2Array([
+				Vector2(33.0, 0.0),
+				Vector2(6.0, -10.5),
+				Vector2(13.5, -3.0),
+				Vector2(13.5, 3.0),
+				Vector2(6.0, 10.5),
+			])
+			draw_colored_polygon(barb_head, Color("#38bdf8"))
+			draw_polyline(barb_head + PackedVector2Array([barb_head[0]]), Color.WHITE, 1.4)
+			# Swept metallic tail stabilizers
 			for side in [-1.0, 1.0]:
+				var sf: float = float(side)
 				var fin := PackedVector2Array([
-					Vector2(-8.0, side * 1.5),
-					Vector2(-18.0, side * 8.0),
-					Vector2(-14.0, side * 1.5),
+					Vector2(-15.0, sf * 2.0),
+					Vector2(-31.0, sf * 10.0),
+					Vector2(-25.0, sf * 2.2),
 				])
-				draw_colored_polygon(fin, Color("#38bdf8"))
+				draw_colored_polygon(fin, Color("#7dd3fc"))
 				draw_polyline(fin + PackedVector2Array([fin[0]]), Color.WHITE, 1.1)
-			draw_line(Vector2(-10.0, 0.0), Vector2(18.0, 0.0), Color("#f5d0fe"), 1.6)
+			# Supersonic tip air-cone & blazing plasma spine
+			draw_line(Vector2(-29.0, 0.0), Vector2(30.0, 0.0), Color("#ffffff"), 2.1)
+			draw_arc(Vector2(20.0, 0.0), 15.0, -0.78, 0.78, 12, Color(0.22, 0.92, 1.0, 0.65), 1.6)
 		else:
 			# Supersonic High-Action Rifle tracer round
 			var rim := Color("#fef08a") if _dash_empower_mult > 1.01 else Color("#38bdf8")

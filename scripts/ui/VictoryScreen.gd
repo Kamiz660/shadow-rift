@@ -14,6 +14,8 @@ signal main_menu_requested()
 @onready var _again_btn: Button = $Center/Panel/VBox/Buttons/AgainButton
 @onready var _menu_btn: Button = $Center/Panel/VBox/Buttons/MenuButton
 
+var _pop_tween: Tween = null
+
 
 func _ready() -> void:
 	_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(Color(0.9, 0.72, 0.3, 0.5), 26.0, 20.0, 12, 1))
@@ -27,14 +29,9 @@ func show_victory(ult_charge: float, gold_earned: int = 0, summary: Dictionary =
 	var extra := "Ult: %d%%  •  Gold: %d" % [roundi(ult_charge), gold_earned]
 	ResultsViewBuilder.populate_results(_stats_host, summary, true, extra)
 	show()
-	_panel.modulate.a = 0.0
-	_panel.pivot_offset = _panel.size * 0.5
-	_panel.scale = Vector2(0.94, 0.94)
-	var tw := create_tween()
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_panel, "modulate:a", 1.0, 0.24)
-	tw.parallel().tween_property(_panel, "scale", Vector2.ONE, 0.24)
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	_pop_tween = ResultsViewBuilder.animate_pop_in(self, _panel, _stats_host)
 
 
 func _on_again_pressed() -> void:

@@ -2,9 +2,10 @@ class_name EnemyVisuals
 extends Node2D
 
 ## Pure code-driven rendering observer for EnemyBase. Zero AI or damage math.
-## Draws articulated multi-part cyber constructs, hit-flash & procedural death
-## dissolve shader, red ground telegraphs, rear backstab glints, HP bars,
-## and floating Mark diamonds.
+## Features:
+## - Color-contrast ground telegraphs (zero inner charge-up lines) + body core heat-up.
+## - Exaggerated distinct silhouettes across Stalker, Sniper, Void Cleaver, Juggernaut, & Boss.
+## - Optional skin synchronization matching GameEvents.player_skin (when GameEvents.sync_enemy_skins is true).
 
 var _enemy: EnemyBase = null
 var _pulse_time: float = 0.0
@@ -12,29 +13,61 @@ var _dissolve_progress: float = 0.0
 var _is_dissolving: bool = false
 
 var _body_layer: _EnemyBodyCanvas = null
+var _cloak_poly: Polygon2D = null
 var _body_mat: ShaderMaterial = null
+var _holo_mat: ShaderMaterial = null
+var _ronin_mat: ShaderMaterial = null
+var _add_mat: CanvasItemMaterial = null
 var _thruster_glow: Sprite2D = null
 
 
 func _ready() -> void:
+	var cell_noise := ProceduralTextures.get_cellular_noise_texture(256, 202)
+	var perlin_noise := ProceduralTextures.get_perlin_noise_texture(256, 303)
+
 	_body_mat = ShaderMaterial.new()
 	_body_mat.shader = preload("res://assets/shaders/enemy_dissolve_flash.gdshader")
-	_body_mat.set_shader_parameter("noise_tex", ProceduralTextures.get_cellular_noise_texture(256, 202))
+	_body_mat.set_shader_parameter("noise_tex", cell_noise)
+
+	_holo_mat = ShaderMaterial.new()
+	_holo_mat.shader = preload("res://assets/shaders/skin_hologram.gdshader")
+	_holo_mat.set_shader_parameter("noise_tex", perlin_noise)
+
+	_ronin_mat = ShaderMaterial.new()
+	_ronin_mat.shader = preload("res://assets/shaders/skin_void_ronin.gdshader")
+	_ronin_mat.set_shader_parameter("noise_tex", perlin_noise)
+	_ronin_mat.set_shader_parameter("cloak_base", Color(0.08, 0.04, 0.10, 1.0))
+	_ronin_mat.set_shader_parameter("cloak_vein", Color(0.75, 0.16, 0.42, 1.0))
+	_ronin_mat.set_shader_parameter("hem_glow", Color(0.98, 0.36, 0.48, 1.0))
+
+	_add_mat = CanvasItemMaterial.new()
+	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	_cloak_poly = Polygon2D.new()
+	_cloak_poly.name = "EnemyRoninCloak"
+	_cloak_poly.texture = perlin_noise
+	_cloak_poly.material = _ronin_mat
+	_cloak_poly.color = Color.WHITE
+	_cloak_poly.visible = false
+	_cloak_poly.z_index = -1
+	add_child(_cloak_poly)
 
 	_body_layer = _EnemyBodyCanvas.new(self)
 	_body_layer.name = "ConstructBody"
 	_body_layer.material = _body_mat
 	add_child(_body_layer)
 
-	var add_mat := CanvasItemMaterial.new()
-	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_thruster_glow = Sprite2D.new()
 	_thruster_glow.name = "CoreAura"
 	_thruster_glow.texture = ProceduralTextures.get_soft_disc_texture(64)
-	_thruster_glow.material = add_mat
+	_thruster_glow.material = _add_mat
 	_thruster_glow.scale = Vector2(0.75, 0.75)
 	_thruster_glow.z_index = -1
 	add_child(_thruster_glow)
+
+	if not GameEvents.dev_settings_changed.is_connected(_apply_enemy_skin_style):
+		GameEvents.dev_settings_changed.connect(_apply_enemy_skin_style)
+	_apply_enemy_skin_style()
 
 
 func setup(enemy: EnemyBase) -> void:
@@ -51,15 +84,50 @@ func setup(enemy: EnemyBase) -> void:
 				_thruster_glow.scale = Vector2(0.72, 0.72)
 			"ranged_shooter":
 				_thruster_glow.modulate = Color(0.96, 0.45, 0.72, 0.26)
-				_thruster_glow.scale = Vector2(0.76, 0.76)
+				_thruster_glow.scale = Vector2(0.78, 0.78)
 			"void_cleaver":
 				_thruster_glow.modulate = Color(0.96, 0.25, 0.37, 0.28)
-				_thruster_glow.scale = Vector2(0.92, 0.92)
+				_thruster_glow.scale = Vector2(0.95, 0.95)
 			"heavy_guardian":
-				var g_col := Color(0.98, 0.75, 0.14, 0.36) if _enemy.is_boss else Color(0.98, 0.45, 0.12, 0.25)
+				var g_col := Color(0.98, 0.75, 0.14, 0.38) if _enemy.is_boss else Color(0.98, 0.45, 0.12, 0.26)
 				_thruster_glow.modulate = g_col
-				var s := 1.45 if _enemy.is_boss else 0.98
+				var s := 1.55 if _enemy.is_boss else 1.02
 				_thruster_glow.scale = Vector2(s, s)
+	_apply_enemy_skin_style()
+
+
+func _get_synced_skin() -> int:
+	if not GameEvents.sync_enemy_skins:
+		return -1
+	return clampi(GameEvents.player_skin, 0, 3)
+
+
+func _apply_enemy_skin_style() -> void:
+	var skin := _get_synced_skin()
+	var threat := _get_telegraph_color()
+	if _cloak_poly != null:
+		_cloak_poly.visible = (skin == GameConfig.PlayerSkin.VOID_RONIN)
+		if _cloak_poly.visible:
+			var sc := 1.45 if (_enemy != null and _enemy.is_boss) else (1.15 if (_enemy != null and _enemy.archetype == "heavy_guardian") else 0.95)
+			_cloak_poly.polygon = PackedVector2Array([
+				Vector2(10.0 * sc, 0.0),
+				Vector2(-4.0 * sc, -18.0 * sc),
+				Vector2(-24.0 * sc, -15.0 * sc),
+				Vector2(-17.0 * sc, -4.0 * sc),
+				Vector2(-26.0 * sc, 0.0),
+				Vector2(-17.0 * sc, 4.0 * sc),
+				Vector2(-24.0 * sc, 15.0 * sc),
+				Vector2(-4.0 * sc, 18.0 * sc),
+			])
+	if _body_layer != null:
+		if skin == GameConfig.PlayerSkin.SPECTRAL_HOLOGRAM:
+			_holo_mat.set_shader_parameter("holo_primary", threat)
+			_holo_mat.set_shader_parameter("holo_secondary", Color("#fbbf24") if (_enemy != null and _enemy.is_boss) else Color("#a855f7"))
+			_body_layer.material = _holo_mat
+		elif skin == GameConfig.PlayerSkin.NEON_WIREFRAME:
+			_body_layer.material = _add_mat
+		else:
+			_body_layer.material = _body_mat
 
 
 func play_death_dissolve(on_complete: Callable) -> void:
@@ -86,18 +154,25 @@ func play_death_dissolve(on_complete: Callable) -> void:
 
 func _process(delta: float) -> void:
 	_pulse_time += delta
-	if _body_mat != null and _enemy != null:
-		var flash := 1.0 if _enemy.hit_flash_timer > 0.0 else 0.0
-		_body_mat.set_shader_parameter("flash_amount", flash)
-		_body_mat.set_shader_parameter("dissolve_amount", _dissolve_progress if _is_dissolving else 0.0)
-	if _body_layer != null:
-		var j_h := 0.0
-		if _enemy != null and not _enemy.telegraph_data.is_empty():
+	var flash := 1.0 if (_enemy != null and _enemy.hit_flash_timer > 0.0) else 0.0
+	var diss := _dissolve_progress if _is_dissolving else 0.0
+	for mat in [_body_mat, _holo_mat, _ronin_mat]:
+		if mat != null:
+			mat.set_shader_parameter("flash_amount", flash)
+			mat.set_shader_parameter("dissolve_amount", diss)
+
+	if _enemy != null:
+		var j_h := _enemy.visual_jump_height
+		if j_h <= 0.001 and not _enemy.telegraph_data.is_empty():
 			j_h = float(_enemy.telegraph_data.get("jump_height", 0.0))
-		_body_layer.position.y = -j_h * 20.0
-		var j_s := 1.0 + j_h * 0.16
-		_body_layer.scale = Vector2(j_s, j_s) if not _is_dissolving else _body_layer.scale
-		_body_layer.queue_redraw()
+		if _body_layer != null:
+			_body_layer.position.y = -j_h * 24.0
+			var j_s := 1.0 + j_h * 0.18
+			_body_layer.scale = Vector2(j_s, j_s) if not _is_dissolving else _body_layer.scale
+			_body_layer.queue_redraw()
+		if _cloak_poly != null and _cloak_poly.visible:
+			_cloak_poly.rotation = _enemy.facing_dir.angle()
+			_cloak_poly.position.y = -j_h * 24.0
 	queue_redraw()
 
 
@@ -111,14 +186,22 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, r, 0.0, TAU, 24, col, 2.2)
 		return
 
-	# Subtle shadow drop beneath construct
-	var sh_r := (26.0 if _enemy.is_boss else 20.0) if _enemy.archetype == "heavy_guardian" else 15.0
+	# Subtle ground drop-shadow beneath construct
+	var sh_r := (28.0 if _enemy.is_boss else 22.0) if _enemy.archetype == "heavy_guardian" else 15.0
 	draw_circle(Vector2(0.0, 7.0), sh_r, Color(0.02, 0.03, 0.06, 0.52))
 
 	_draw_telegraph()
 	if GameEvents.show_debug_cones and _enemy.balance != null:
 		_draw_debug_backstab_cone()
 	_draw_backstab_glint()
+	if _enemy.is_stunned:
+		var st_col := Color("#38bdf8").lerp(Color("#fde047"), 0.5 + 0.5 * sin(_pulse_time * 12.0))
+		draw_arc(Vector2.ZERO, _enemy.hurt_radius + 8.0, 0.0, TAU, 28, Color(st_col.r, st_col.g, st_col.b, 0.72), 2.2)
+		for i in range(3):
+			var oa := _pulse_time * 5.2 + float(i) * (TAU / 3.0)
+			var star_p := Vector2(cos(oa) * 19.0, -30.0 + sin(oa) * 6.5)
+			draw_circle(star_p, 3.2, Color("#fde047"))
+			draw_circle(star_p, 1.5, Color.WHITE)
 	_draw_hp_bar()
 	_draw_mark_indicator()
 	if _enemy.is_tutorial_dummy:
@@ -141,6 +224,27 @@ func _get_telegraph_color() -> Color:
 			return Color("#fb7185")
 
 
+func _compute_contrast_style(base_col: Color, p: float, locked: bool = false) -> Dictionary:
+	## Replaces inner progress lines with a smooth color-contrast shift:
+	## dim cool slate -> vivid threat hue -> bright high-contrast flash right before hit.
+	var cool := Color(0.22, 0.26, 0.38, 1.0)
+	var mid := base_col
+	var hot := base_col.lerp(Color("#fff1f2"), 0.72)
+	var fill_col: Color
+	if p < 0.78 and not locked:
+		var t := clampf(p / 0.78, 0.0, 1.0)
+		fill_col = cool.lerp(mid, t)
+		fill_col.a = lerpf(0.07, 0.20, t)
+	else:
+		var peak := clampf((p - 0.78) / 0.22, 0.0, 1.0) if not locked else (0.75 + 0.25 * sin(_pulse_time * 30.0))
+		fill_col = mid.lerp(hot, peak)
+		fill_col.a = lerpf(0.20, 0.32, clampf(peak, 0.0, 1.0))
+
+	var border_col := base_col.lerp(Color.WHITE, 0.55 if (p >= 0.82 or locked) else p * 0.22)
+	border_col.a = lerpf(0.45, 0.95, clampf(p, 0.0, 1.0))
+	return {"fill": fill_col, "border": border_col}
+
+
 func _draw_telegraph() -> void:
 	var td := _enemy.telegraph_data
 	if td.is_empty():
@@ -149,18 +253,20 @@ func _draw_telegraph() -> void:
 	var t_type := str(td.get("type", ""))
 	var base_col := _get_telegraph_color()
 	var off: Vector2 = td.get("origin_offset", Vector2.ZERO)
+	var locked := bool(td.get("locked", false))
+	var st := _compute_contrast_style(base_col, p, locked)
+	var fill_col: Color = st["fill"]
+	var border_col: Color = st["border"]
 
 	if t_type == "circle":
 		var r := float(td.get("radius", 120.0))
-		# Ultra-clean transparent floor wash + sharp border & thin expanding timing ring (keeps hero 100% readable)
-		draw_circle(off, r, Color(base_col.r, base_col.g, base_col.b, 0.045))
-		draw_arc(off, r, 0.0, TAU, 48, Color(base_col.r, base_col.g, base_col.b, 0.88), 2.4)
-		draw_arc(off, r * p, 0.0, TAU, 40, Color(base_col.r, base_col.g, base_col.b, 0.72), 1.8)
+		draw_circle(off, r, fill_col)
+		draw_arc(off, r, 0.0, TAU, 48, border_col, 2.2)
+
 	elif t_type == "line":
 		var dir: Vector2 = (td.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		var length := float(td.get("length", 200.0))
 		var width := float(td.get("width", 24.0))
-		var locked := bool(td.get("locked", false))
 		var perp := dir.orthogonal() * (width * 0.5)
 		var rect_pts := PackedVector2Array([
 			off + perp,
@@ -168,32 +274,60 @@ func _draw_telegraph() -> void:
 			off + dir * length - perp,
 			off - perp,
 		])
-		var wash_a := 0.09 if locked else 0.05
-		var edge_col := Color("#fff1f2") if (locked and sin(_pulse_time * 32.0) > 0.0) else base_col
-		draw_colored_polygon(rect_pts, Color(base_col.r, base_col.g, base_col.b, wash_a))
-		draw_polyline(rect_pts + PackedVector2Array([rect_pts[0]]), Color(edge_col.r, edge_col.g, edge_col.b, 0.85 if locked else 0.68), 2.0 if locked else 1.5)
-		draw_line(off, off + dir * (length * p), Color(edge_col.r, edge_col.g, edge_col.b, 0.92), 2.4 if locked else 1.9)
+		draw_colored_polygon(rect_pts, fill_col)
+		draw_polyline(rect_pts + PackedVector2Array([rect_pts[0]]), border_col, 2.0 if locked else 1.6)
+
 	elif t_type == "arc":
 		var dir: Vector2 = (td.get("dir", Vector2.RIGHT) as Vector2).normalized()
 		var r := float(td.get("radius", 165.0))
 		var half_rad := deg_to_rad(float(td.get("angle_deg", 128.0))) * 0.5
 		var base_ang := dir.angle()
-		var segs := 24
+		var segs := 26
 		var sector := PackedVector2Array([off])
 		for i in range(segs + 1):
 			var a := base_ang - half_rad + (2.0 * half_rad) * (float(i) / float(segs))
 			sector.append(off + Vector2.RIGHT.rotated(a) * r)
-		if off.length_squared() > 9.0:
-			draw_line(Vector2.ZERO, off, Color(base_col.r, base_col.g, base_col.b, 0.65), 1.8)
-			draw_circle(off, 4.0, Color(base_col.r, base_col.g, base_col.b, 0.8))
-		draw_colored_polygon(sector, Color(base_col.r, base_col.g, base_col.b, 0.055))
-		draw_polyline(sector + PackedVector2Array([off]), Color(base_col.r, base_col.g, base_col.b, 0.86), 2.1)
-		draw_arc(off, r * p, base_ang - half_rad, base_ang + half_rad, segs, Color(base_col.r, base_col.g, base_col.b, 0.78), 2.0)
+		draw_colored_polygon(sector, fill_col)
+		draw_polyline(sector + PackedVector2Array([off]), border_col, 2.0)
+
+	elif t_type == "ring":
+		var inner_r := float(td.get("inner_radius", 118.0))
+		var outer_r := float(td.get("outer_radius", 410.0))
+		var segs := 44
+		for i in range(segs):
+			var a0 := float(i) / float(segs) * TAU
+			var a1 := float(i + 1) / float(segs) * TAU
+			var quad := PackedVector2Array([
+				off + Vector2.RIGHT.rotated(a0) * inner_r,
+				off + Vector2.RIGHT.rotated(a0) * outer_r,
+				off + Vector2.RIGHT.rotated(a1) * outer_r,
+				off + Vector2.RIGHT.rotated(a1) * inner_r,
+			])
+			draw_colored_polygon(quad, fill_col)
+		draw_arc(off, outer_r, 0.0, TAU, 56, border_col, 2.2)
+		draw_arc(off, inner_r, 0.0, TAU, 40, Color(0.22, 0.92, 1.0, 0.85), 2.0)
+
+	elif t_type == "cage":
+		var base_ang := float(td.get("base_angle", 0.0))
+		var half_len := float(td.get("half_len", 520.0))
+		var width := float(td.get("width", 34.0))
+		for i in range(4):
+			var dir := Vector2.RIGHT.rotated(base_ang + float(i) * (PI * 0.25))
+			var perp := dir.orthogonal() * (width * 0.5)
+			var pts := PackedVector2Array([
+				off - dir * half_len + perp,
+				off + dir * half_len + perp,
+				off + dir * half_len - perp,
+				off - dir * half_len - perp,
+			])
+			draw_colored_polygon(pts, fill_col)
+			draw_polyline(pts + PackedVector2Array([pts[0]]), border_col, 1.8 if locked else 1.4)
+
 	elif t_type == "summon":
 		var r := float(td.get("radius", 92.0))
-		draw_circle(Vector2.ZERO, r, Color(0.66, 0.25, 0.96, 0.055))
-		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(0.75, 0.45, 1.0, 0.85), 2.2)
-		draw_arc(Vector2.ZERO, r * p, _pulse_time * 3.0, _pulse_time * 3.0 + PI * 1.4, 24, Color(0.98, 0.75, 0.14, 0.9), 2.4)
+		var s_col := _compute_contrast_style(Color("#c084fc"), p, p >= 0.85)
+		draw_circle(Vector2.ZERO, r, s_col["fill"])
+		draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, s_col["border"], 2.2)
 
 
 func _draw_debug_backstab_cone() -> void:
@@ -228,9 +362,9 @@ func _draw_backstab_glint() -> void:
 func _draw_hp_bar() -> void:
 	if _enemy.current_health >= _enemy.max_health and not _enemy.is_boss:
 		return
-	var w := 58.0 if _enemy.is_boss else 36.0
-	var h := 5.5 if _enemy.is_boss else 4.0
-	var top := Vector2(-w * 0.5, -36.0 if _enemy.is_boss else -28.0)
+	var w := 64.0 if _enemy.is_boss else 36.0
+	var h := 6.0 if _enemy.is_boss else 4.0
+	var top := Vector2(-w * 0.5, -40.0 if _enemy.is_boss else -28.0)
 	var ratio := clampf(_enemy.current_health / maxf(1.0, _enemy.max_health), 0.0, 1.0)
 	draw_rect(Rect2(top, Vector2(w, h)), Color(0.05, 0.06, 0.1, 0.85))
 	draw_rect(Rect2(top, Vector2(w * ratio, h)), Color("#fbbf24") if _enemy.is_boss else Color("#fb7185"))
@@ -241,7 +375,7 @@ func _draw_mark_indicator() -> void:
 		return
 	var ratio := _enemy.mark_system.get_ratio(_enemy)
 	var bob := sin(_pulse_time * 7.0) * 2.5
-	var center := Vector2(0.0, (-50.0 if _enemy.is_boss else -41.0) + bob)
+	var center := Vector2(0.0, (-54.0 if _enemy.is_boss else -41.0) + bob)
 
 	var diamond := PackedVector2Array([
 		center + Vector2(0.0, -9.0),
@@ -272,177 +406,202 @@ class _EnemyBodyCanvas extends Node2D:
 		var windup := 0.0
 		if not e.telegraph_data.is_empty():
 			windup = clampf(float(e.telegraph_data.get("progress", 0.0)), 0.0, 1.0)
+		var skin := owner_vis._get_synced_skin()
 
 		match e.archetype:
 			"melee_hunter":
-				_draw_melee_hunter(ang, t, windup)
+				_draw_melee_hunter(ang, t, windup, skin)
 			"ranged_shooter":
-				_draw_ranged_shooter(ang, t, windup)
+				_draw_ranged_shooter(ang, t, windup, skin)
 			"void_cleaver":
-				_draw_void_cleaver(ang, t, windup)
+				_draw_void_cleaver(ang, t, windup, skin)
 			"heavy_guardian":
-				_draw_heavy_guardian(ang, t, windup, e.is_boss, e.current_health <= e.max_health * 0.5)
+				_draw_heavy_guardian(ang, t, windup, e.is_boss, e.current_health <= e.max_health * 0.5, skin, e.is_stunned)
 
-	func _draw_melee_hunter(ang: float, t: float, windup: float) -> void:
-		var breath := 1.0 + 0.04 * sin(t * 6.2)
-		var fin_flare := 1.0 + windup * 0.38
-		var fill := Color("#2a0e1f")
-		var plating := Color("#4c1532")
-		var rim := Color("#fb7185")
-
-		# Articulated rear wing fins that flare when charging a lunge
-		for side in [-1.0, 1.0]:
-			var s_f: float = float(side)
-			var wing := PackedVector2Array([
-				Vector2(-2.0, s_f * 7.0).rotated(ang),
-				Vector2(-15.0, s_f * 15.5 * fin_flare).rotated(ang),
-				Vector2(-11.0, s_f * 4.5).rotated(ang),
+		# Optional skin-matched overlay accents (scarf ribbons or wireframe gyros)
+		if skin == GameConfig.PlayerSkin.NEON_WIREFRAME:
+			var col := owner_vis._get_telegraph_color()
+			var r_gy := 26.0 if e.is_boss else 19.0
+			var tilt := 0.52 + 0.35 * sin(t * 2.6)
+			var pts := PackedVector2Array()
+			for i in range(21):
+				var ga := float(i) / 20.0 * TAU
+				pts.append(Vector2(cos(ga) * r_gy, sin(ga) * r_gy * tilt).rotated(ang + t * 1.5))
+			draw_polyline(pts, Color(col.r, col.g, col.b, 0.72), 1.5)
+		elif skin == GameConfig.PlayerSkin.CYBER_NINJA:
+			var col := owner_vis._get_telegraph_color()
+			var sway := sin(t * 9.0) * 5.0
+			var rib := PackedVector2Array([
+				Vector2(-10.0, 0.0).rotated(ang),
+				Vector2(-20.0, sway * 0.5).rotated(ang),
+				Vector2(-28.0, sway).rotated(ang),
 			])
-			draw_colored_polygon(wing, plating)
-			draw_polyline(wing + PackedVector2Array([wing[0]]), rim, 1.5)
+			draw_polyline(rib, Color(col.r, col.g, col.b, 0.75), 2.8)
 
-		# Sleek delta fuselage + mandible prongs
+	func _draw_melee_hunter(ang: float, t: float, windup: float, skin: int) -> void:
+		var breath := 1.0 + 0.04 * sin(t * 6.5)
+		var fin_flare := 1.0 + windup * 0.42
+		var wireframe := (skin == GameConfig.PlayerSkin.NEON_WIREFRAME)
+		var fill := Color("#2a0e1f")
+		var rim := Color("#fb7185").lerp(Color.WHITE, windup * 0.48)
+
+		# Long swept razor mantis claws
+		for side in [-1.0, 1.0]:
+			var sf: float = float(side)
+			var claw := PackedVector2Array([
+				Vector2(2.0, sf * 6.5).rotated(ang),
+				Vector2(22.0 + windup * 6.0, sf * 13.0 * fin_flare).rotated(ang),
+				Vector2(8.0, sf * 3.0).rotated(ang),
+			])
+			if not wireframe:
+				draw_colored_polygon(claw, Color("#5b1739"))
+			draw_polyline(claw + PackedVector2Array([claw[0]]), rim, 1.6)
+
+		# Sleek needle-dart assassin chassis
 		var hull := PackedVector2Array([
-			Vector2(19.5 * breath, 0.0).rotated(ang),
-			Vector2(-2.0, -9.5).rotated(ang),
-			Vector2(-12.5, -10.5).rotated(ang),
+			Vector2(23.5 * breath, 0.0).rotated(ang),
+			Vector2(0.0, -7.5).rotated(ang),
+			Vector2(-14.5, -13.0).rotated(ang),
 			Vector2(-6.0, 0.0).rotated(ang),
-			Vector2(-12.5, 10.5).rotated(ang),
-			Vector2(-2.0, 9.5).rotated(ang),
+			Vector2(-14.5, 13.0).rotated(ang),
+			Vector2(0.0, 7.5).rotated(ang),
 		])
-		draw_colored_polygon(hull, fill)
+		if not wireframe:
+			draw_colored_polygon(hull, fill)
 		draw_polyline(hull + PackedVector2Array([hull[0]]), rim, 2.0)
+		draw_circle(Vector2(14.0, 0.0).rotated(ang), 3.0 + windup * 1.4, Color("#fef08a"))
 
-		# Mandibles + sensor optics + clear forward nose indicator
-		draw_line(Vector2(8.0, -5.0).rotated(ang), Vector2(21.5, -2.2).rotated(ang), Color("#fda4af"), 1.8)
-		draw_line(Vector2(8.0, 5.0).rotated(ang), Vector2(21.5, 2.2).rotated(ang), Color("#fda4af"), 1.8)
-		draw_circle(Vector2(11.5, 0.0).rotated(ang), 3.1, Color("#fef08a"))
+	func _draw_ranged_shooter(ang: float, t: float, windup: float, skin: int) -> void:
+		var wireframe := (skin == GameConfig.PlayerSkin.NEON_WIREFRAME)
+		var fill := Color("#161436")
+		var rim := Color("#f472b6").lerp(Color.WHITE, windup * 0.45)
 
-	func _draw_ranged_shooter(ang: float, t: float, windup: float) -> void:
-		var fill := Color("#1a1634")
-		var core_col := Color("#31245b")
-		var rim := Color("#f472b6")
-
-		# Main hexagonal floating prism chassis
+		# Tall narrow diamond prism
 		var hull := PackedVector2Array([
 			Vector2(15.0, 0.0).rotated(ang),
-			Vector2(3.0, -13.5).rotated(ang),
-			Vector2(-13.5, -8.5).rotated(ang),
-			Vector2(-10.0, 0.0).rotated(ang),
-			Vector2(-13.5, 8.5).rotated(ang),
-			Vector2(3.0, 13.5).rotated(ang),
+			Vector2(-2.0, -14.5).rotated(ang),
+			Vector2(-15.0, 0.0).rotated(ang),
+			Vector2(-2.0, 14.5).rotated(ang),
 		])
-		draw_colored_polygon(hull, fill)
+		if not wireframe:
+			draw_colored_polygon(hull, fill)
 		draw_polyline(hull + PackedVector2Array([hull[0]]), rim, 2.0)
 
-		# Pulsing plasma core inside frame
-		var core_r := 5.2 + 1.0 * sin(t * 5.0) + windup * 2.2
-		draw_circle(Vector2.ZERO, core_r, core_col)
-		draw_arc(Vector2.ZERO, core_r, 0.0, TAU, 16, Color(0.96, 0.45, 0.72, 0.8), 1.5)
-
-		# Counter-orbiting crystal emitter pods that converge forward on fire telegraph
-		var spread := lerpf(0.95, 0.36, windup)
+		# Twin long forward sniper railgun prongs
+		var gap := lerpf(7.5, 3.8, windup)
 		for side in [-1.0, 1.0]:
-			var s_f: float = float(side)
-			var orbit_ang: float = ang + s_f * (spread + 0.16 * sin(t * 3.8))
-			var pod_pos := Vector2.RIGHT.rotated(orbit_ang) * 19.5
-			var pod := PackedVector2Array([
-				pod_pos + Vector2(5.5, 0.0).rotated(ang),
-				pod_pos + Vector2(-3.0, -3.5).rotated(ang),
-				pod_pos + Vector2(-3.0, 3.5).rotated(ang),
-			])
-			draw_colored_polygon(pod, Color("#f472b6"))
-			draw_polyline(pod + PackedVector2Array([pod[0]]), Color("#fdf2f8"), 1.1)
+			var sf: float = float(side)
+			var rail_start := Vector2(6.0, sf * gap).rotated(ang)
+			var rail_end := Vector2(28.0, sf * (gap * 0.65)).rotated(ang)
+			draw_line(rail_start, rail_end, rim, 2.5)
+		draw_circle(Vector2(10.0, 0.0).rotated(ang), 3.6 + windup * 2.0, Color("#fdf2f8") if windup > 0.7 else Color("#f472b6"))
 
-		# Forward barrel sight (nose clarity)
-		draw_line(Vector2(9.0, 0.0).rotated(ang), Vector2(18.5, 0.0).rotated(ang), Color("#f9a8d4"), 2.4)
-		draw_circle(Vector2(12.5, 0.0).rotated(ang), 3.0, Color("#fef08a"))
-
-	func _draw_void_cleaver(ang: float, t: float, windup: float) -> void:
+	func _draw_void_cleaver(ang: float, t: float, windup: float, skin: int) -> void:
+		var wireframe := (skin == GameConfig.PlayerSkin.NEON_WIREFRAME)
 		var breath := 1.0 + 0.03 * sin(t * 4.5)
 		var fill := Color("#230c18")
-		var armor := Color("#45152b")
-		var rim := Color("#f43f5e")
+		var armor := Color("#581834")
+		var rim := Color("#f43f5e").lerp(Color.WHITE, windup * 0.48)
 
-		# Broad armored executioner torso & angled pauldrons
+		# Broad spiky executioner shoulders
 		var torso := PackedVector2Array([
-			Vector2(17.0 * breath, 0.0).rotated(ang),
-			Vector2(5.0, -16.0).rotated(ang),
-			Vector2(-15.0, -14.0).rotated(ang),
-			Vector2(-11.0, 0.0).rotated(ang),
-			Vector2(-15.0, 14.0).rotated(ang),
-			Vector2(5.0, 16.0).rotated(ang),
+			Vector2(16.0 * breath, 0.0).rotated(ang),
+			Vector2(6.0, -18.5).rotated(ang),
+			Vector2(-14.0, -16.0).rotated(ang),
+			Vector2(-10.0, 0.0).rotated(ang),
+			Vector2(-14.0, 16.0).rotated(ang),
+			Vector2(6.0, 18.5).rotated(ang),
 		])
-		draw_colored_polygon(torso, fill)
+		if not wireframe:
+			draw_colored_polygon(torso, fill)
 		draw_polyline(torso + PackedVector2Array([torso[0]]), rim, 2.2)
 
-		var crest := PackedVector2Array([
-			Vector2(10.0, 0.0).rotated(ang),
-			Vector2(-4.0, -9.0).rotated(ang),
-			Vector2(-9.0, 0.0).rotated(ang),
-			Vector2(-4.0, 9.0).rotated(ang),
+		var spine := PackedVector2Array([
+			Vector2(11.0, 0.0).rotated(ang),
+			Vector2(-5.0, -9.5).rotated(ang),
+			Vector2(-9.5, 0.0).rotated(ang),
+			Vector2(-5.0, 9.5).rotated(ang),
 		])
-		draw_colored_polygon(crest, armor)
+		if not wireframe:
+			draw_colored_polygon(spine, armor)
+		draw_polyline(spine + PackedVector2Array([spine[0]]), rim, 1.4)
 
-		# Heavy curved plasma cleaver cocks back sharply on telegraph windup
-		var blade_ang := ang - 0.55 - windup * 1.15
-		var hilt := Vector2(6.0, 11.0).rotated(ang)
-		var blade_tip := hilt + Vector2(28.0, -4.0).rotated(blade_ang)
-		var blade_back := hilt + Vector2(18.0, 8.0).rotated(blade_ang)
-		var cleaver := PackedVector2Array([hilt, blade_tip, blade_back])
-		draw_colored_polygon(cleaver, Color("#fb7185"))
-		draw_polyline(cleaver + PackedVector2Array([hilt]), Color("#fff1f2"), 1.6)
-		draw_circle(Vector2(14.0, 0.0).rotated(ang), 3.3, Color("#fef08a"))
+		# Oversized crescent executioner axe that winds far back cleanly
+		var blade_ang := ang - 0.50 - windup * 1.35
+		var grip := Vector2(7.0, 13.0).rotated(ang)
+		var haft_end := grip + Vector2(30.0, 0.0).rotated(blade_ang)
+		draw_line(grip, haft_end, Color("#fda4af"), 2.4)
+		var axe_head := PackedVector2Array([
+			grip + Vector2(18.0, 2.0).rotated(blade_ang),
+			grip + Vector2(34.0, -10.0).rotated(blade_ang),
+			grip + Vector2(36.0, 8.0).rotated(blade_ang),
+			grip + Vector2(20.0, 12.0).rotated(blade_ang),
+		])
+		if not wireframe:
+			draw_colored_polygon(axe_head, Color("#fb7185"))
+		draw_polyline(axe_head + PackedVector2Array([axe_head[0]]), Color("#fff1f2"), 1.8)
+		draw_circle(Vector2(13.0, 0.0).rotated(ang), 3.4, Color("#fef08a"))
 
-	func _draw_heavy_guardian(ang: float, t: float, windup: float, boss: bool, phase2: bool = false) -> void:
-		var sc := 1.42 if boss else 1.0
-		var fill := Color("#241521") if not boss else Color("#1e0a16")
-		var armor := Color("#431d25") if not boss else Color("#4a1228")
-		var rim := (Color("#f43f5e") if phase2 else Color("#fbbf24")) if boss else Color("#f97316")
+	func _draw_heavy_guardian(ang: float, t: float, windup: float, boss: bool, phase2: bool, skin: int, stunned: bool = false) -> void:
+		var wireframe := (skin == GameConfig.PlayerSkin.NEON_WIREFRAME)
+		var sc := 1.48 if boss else 1.05
+		var fill := Color("#241521") if not boss else Color("#1b0915")
+		var armor := Color("#431d25") if not boss else Color("#52132e")
+		var rim := ((Color("#f43f5e") if phase2 else Color("#fbbf24")) if boss else (Color("#38bdf8") if stunned else Color("#f97316"))).lerp(Color.WHITE, windup * 0.45)
 
-		# Twin articulated shoulder shield plates
-		var pauldron_spread := 1.0 + windup * 0.25
+		# Fortress twin tower shields
+		var spread := (1.35 if stunned else 1.0) + windup * 0.24
 		for side in [-1.0, 1.0]:
-			var s_f: float = float(side)
+			var sf: float = float(side)
 			var sh := PackedVector2Array([
-				Vector2(10.0 * sc, s_f * 13.0 * sc * pauldron_spread).rotated(ang),
-				Vector2(-6.0 * sc, s_f * 23.0 * sc * pauldron_spread).rotated(ang),
-				Vector2(-18.0 * sc, s_f * 14.0 * sc * pauldron_spread).rotated(ang),
-				Vector2(-10.0 * sc, s_f * 8.0 * sc).rotated(ang),
+				Vector2(12.0 * sc, sf * 14.0 * sc * spread).rotated(ang),
+				Vector2(-6.0 * sc, sf * 25.0 * sc * spread).rotated(ang),
+				Vector2(-20.0 * sc, sf * 16.0 * sc * spread).rotated(ang),
+				Vector2(-10.0 * sc, sf * 8.0 * sc).rotated(ang),
 			])
-			draw_colored_polygon(sh, armor)
-			draw_polyline(sh + PackedVector2Array([sh[0]]), rim, 1.8)
+			if not wireframe:
+				draw_colored_polygon(sh, armor)
+			draw_polyline(sh + PackedVector2Array([sh[0]]), rim, 2.0)
 
-		# Heavy octagonal central bastion
+		# Heavy octagonal bastion core
 		var poly := PackedVector2Array()
 		for i in range(8):
 			var a := ang + float(i) * (TAU / 8.0)
 			var r_mod := 23.5 if (i % 2 == 0) else 20.5
 			poly.append(Vector2.RIGHT.rotated(a) * (r_mod * sc))
-		draw_colored_polygon(poly, fill)
-		draw_polyline(poly + PackedVector2Array([poly[0]]), rim, 2.3)
+		if not wireframe:
+			draw_colored_polygon(poly, fill)
+		draw_polyline(poly + PackedVector2Array([poly[0]]), rim, 2.4)
 
-		# Pulsing reactor core in center chest
-		var reactor_r := (8.0 + 1.5 * sin(t * 4.2) + windup * 3.0) * sc
-		draw_circle(Vector2.ZERO, reactor_r, Color(rim.r, rim.g, rim.b, 0.25))
-		draw_arc(Vector2.ZERO, reactor_r, 0.0, TAU, 20, rim, 1.8)
+		var reactor_r := (8.0 + 1.5 * sin(t * 4.2) + windup * 3.5) * sc
+		draw_circle(Vector2.ZERO, reactor_r, Color(rim.r, rim.g, rim.b, 0.28 + windup * 0.35))
+		draw_arc(Vector2.ZERO, reactor_r, 0.0, TAU, 20, rim, 2.0)
 
-		# Malakor Sovereign Crown horns & orbiting pylons
+		# Exposed flank thruster vents & glowing rear weak-spot core for Tank counterplay
+		if not boss:
+			var pulse_w := 0.72 + 0.28 * sin(t * 7.5)
+			var rear_core := Vector2(-20.5 * sc, 0.0).rotated(ang)
+			draw_circle(rear_core, (5.8 if stunned else 4.6) * sc, Color(0.13, 0.88, 0.98, 0.90 * pulse_w))
+			draw_circle(rear_core, 2.3 * sc, Color.WHITE)
+			for side in [-1.0, 1.0]:
+				var vent := Vector2(-1.0 * sc, float(side) * 21.0 * sc).rotated(ang)
+				draw_circle(vent, 3.3 * sc, Color(0.98, 0.80, 0.22, 0.85 * pulse_w))
+
 		if boss:
 			for side in [-1.0, 1.0]:
 				var sf: float = float(side)
 				var horn := PackedVector2Array([
 					Vector2(6.0, sf * 14.0 * sc).rotated(ang),
-					Vector2(20.0, sf * 24.0 * sc).rotated(ang),
+					Vector2(22.0, sf * 26.0 * sc).rotated(ang),
 					Vector2(-2.0, sf * 19.0 * sc).rotated(ang),
 				])
-				draw_colored_polygon(horn, Color("#fbbf24"))
-			var spin := t * (2.2 if phase2 else 1.4)
+				if not wireframe:
+					draw_colored_polygon(horn, Color("#fbbf24"))
+				draw_polyline(horn + PackedVector2Array([horn[0]]), Color.WHITE, 1.4)
+			var spin := t * (2.4 if phase2 else 1.5)
 			for i in range(4):
 				var ca := spin + float(i) * (TAU / 4.0)
-				draw_arc(Vector2.ZERO, 36.0, ca, ca + 0.65, 12, Color("#fbbf24"), 2.6)
-				var p_pos := Vector2.RIGHT.rotated(ca + 0.32) * 38.0
-				draw_circle(p_pos, 3.0, Color("#f43f5e") if phase2 else Color("#fde047"))
+				draw_arc(Vector2.ZERO, 39.0, ca, ca + 0.65, 12, Color("#fbbf24"), 2.6)
+				draw_circle(Vector2.RIGHT.rotated(ca + 0.32) * 41.0, 3.2, Color("#f43f5e") if phase2 else Color("#fde047"))
 
-		# Clear forward facing visor/nose chevron
-		draw_circle(Vector2(18.5 * sc, 0.0).rotated(ang), 3.5 * sc, Color("#fef08a"))
+		draw_circle(Vector2(18.5 * sc, 0.0).rotated(ang), 3.6 * sc, Color("#fef08a"))

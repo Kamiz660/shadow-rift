@@ -6,3 +6,16 @@
 export_presets.cfg
 .DS_Store
 Thumbs.db
+
+# Python & test caches (keep tools/*.py generator scripts tracked)
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Exported builds, distributions & editor caches
+builds/
+dist/
+.vscode/
+.idea/
+
+# Note: keep *.import and *.uid sidecar files tracked so Godot references stay intact

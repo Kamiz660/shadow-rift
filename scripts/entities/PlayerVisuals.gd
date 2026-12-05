@@ -22,6 +22,7 @@ var _spin_tween: Tween = null
 var _rifle_recoil: float = 0.0
 var _muzzle_flash: float = 0.0
 var _melee_swing_flash: float = 0.0
+var _hit_flash_alpha: float = 0.0
 
 var _time: float = 0.0
 var _skin: int = GameConfig.PlayerSkin.CYBER_NINJA
@@ -77,6 +78,8 @@ func set_visual_state(
 	_velocity = vel
 	_is_dashing = dashing
 	_is_storm = storm
+	if hit_flash and not _hit_flash:
+		_hit_flash_alpha = 1.0
 	_hit_flash = hit_flash
 	_debug_stab_range = debug_range
 	_is_empowered = empowered
@@ -349,6 +352,7 @@ func _process(delta: float) -> void:
 	_rifle_recoil = maxf(0.0, _rifle_recoil - delta * 8.5)
 	_muzzle_flash = maxf(0.0, _muzzle_flash - delta * 14.0)
 	_melee_swing_flash = maxf(0.0, _melee_swing_flash - delta * 5.2)
+	_hit_flash_alpha = maxf(0.0, _hit_flash_alpha - delta * 5.8)
 	_update_scarf_physics(delta)
 	_update_transforms_and_shaders()
 	_hero_draw.queue_redraw()
@@ -408,7 +412,7 @@ func _update_transforms_and_shaders() -> void:
 	var dissolve := 0.0
 	if _is_rebirthing:
 		dissolve = clampf(1.0 - smoothstep(0.05, 0.78, rebirth_progress), 0.0, 0.88)
-	var flash := 1.0 if _hit_flash else 0.0
+	var flash := maxf(1.0 if _hit_flash else 0.0, _hit_flash_alpha)
 
 	for mat in [_dissolve_mat, _holo_mat, _ronin_mat]:
 		mat.set_shader_parameter("dissolve_amount", dissolve)
@@ -443,6 +447,10 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, 24.5, a, a + 1.25, 18, Color(0.98, 0.75, 0.14, 0.85), 2.4)
 	if not _showcase_mode and GameEvents.show_debug_cones and _debug_stab_range > 0.0:
 		draw_arc(Vector2.ZERO, _debug_stab_range, 0.0, TAU, 48, Color(0.22, 0.74, 0.97, 0.25), 1.2)
+	if _hit_flash_alpha > 0.02:
+		var ring_r := lerpf(28.0, 15.0, _hit_flash_alpha)
+		draw_circle(Vector2.ZERO, 15.5, Color(1.0, 1.0, 1.0, _hit_flash_alpha * 0.58))
+		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 28, Color(1.0, 1.0, 1.0, _hit_flash_alpha * 0.92), 2.4)
 
 
 # ---------------------------------------------------------------------------

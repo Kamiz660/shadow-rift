@@ -21,6 +21,8 @@ var pickup_parent: Node
 
 var _active: Array[EnemyBase] = []
 var _rng := RandomNumberGenerator.new()
+var _spawn_generation: int = 0
+var _pending_spawns: int = 0
 
 
 func _ready() -> void:
@@ -35,12 +37,107 @@ func setup(p_balance: BalanceConfig, p_marks: MarkSystem, p_player: Node2D, p_pr
 	pickup_parent = p_pickup_parent
 
 
-func spawn_wave(specs: Array[Dictionary], area_index: int) -> void:
-	for spec in specs:
+func compute_encirclement_spawn_positions(specs: Array[Dictionary]) -> Array[Vector2]:
+	## Computes multi-directional encircling positions framing the player so enemies
+	## converge naturally from surrounding flanks instead of clustering randomly.
+	var positions: Array[Vector2] = []
+	var count := specs.size()
+	if count <= 0:
+		return positions
+
+	var bounds := GameConfig.ARENA_RECT.grow(-44.0)
+	var center := player.global_position if (player != null and is_instance_valid(player)) else GameConfig.ARENA_RECT.get_center()
+	var base_ang := _rng.randf_range(0.0, TAU)
+
+	# Alternating opposite-angle slot order so encirclement closes from all sides
+	var slot_order: Array[int] = []
+	var left := 0
+	var right := count - 1
+	while left <= right:
+		slot_order.append(left)
+		if right != left:
+			slot_order.append(right)
+		left += 1
+		right -= 1
+
+	for i in range(count):
+		var spec := specs[i]
 		var arch := str(spec.get("archetype", "melee_hunter"))
 		var is_boss := bool(spec.get("is_boss", false))
-		var pos := _pick_safe_spawn_position()
-		spawn_enemy(arch, pos, area_index, is_boss)
+		if is_boss:
+			var side_dir := -1.0 if center.x > GameConfig.ARENA_RECT.get_center().x else 1.0
+			var boss_pos := Vector2(
+				center.x + side_dir * 340.0,
+				clampf(center.y + _rng.randf_range(-90.0, 90.0), bounds.position.y + 30.0, bounds.position.y + bounds.size.y - 30.0)
+			)
+			positions.append(_ensure_safe_encirclement_point(boss_pos, center, bounds, 260.0))
+			continue
+
+		var slot_idx := slot_order[i % slot_order.size()]
+		var ang := base_ang + (TAU * float(slot_idx) / float(maxi(1, count))) + _rng.randf_range(-0.22, 0.22)
+		var ring_dist := _rng.randf_range(330.0, 445.0) if arch == "ranged_shooter" else _rng.randf_range(245.0, 340.0)
+		var candidate := center + Vector2.RIGHT.rotated(ang) * ring_dist
+		positions.append(_ensure_safe_encirclement_point(candidate, center, bounds, 215.0))
+
+	return positions
+
+
+func _ensure_safe_encirclement_point(candidate: Vector2, focus: Vector2, bounds: Rect2, min_dist: float) -> Vector2:
+	var clamped := Vector2(
+		clampf(candidate.x, bounds.position.x, bounds.position.x + bounds.size.x),
+		clampf(candidate.y, bounds.position.y, bounds.position.y + bounds.size.y)
+	)
+	if clamped.distance_to(focus) >= min_dist:
+		return clamped
+
+	# Reflect into open space toward the arena center when wall-clamping gets too close
+	var arena_center := bounds.get_center()
+	var away := VectorUtils.safe_direction(focus, arena_center, Vector2.RIGHT).rotated(_rng.randf_range(-0.85, 0.85))
+	var fallback := focus + away * (min_dist + 45.0)
+	return Vector2(
+		clampf(fallback.x, bounds.position.x, bounds.position.x + bounds.size.x),
+		clampf(fallback.y, bounds.position.y, bounds.position.y + bounds.size.y)
+	)
+
+
+func spawn_wave(specs: Array[Dictionary], area_index: int) -> void:
+	_spawn_generation += 1
+	var gen := _spawn_generation
+	var positions := compute_encirclement_spawn_positions(specs)
+	var has_boss := false
+	for spec in specs:
+		if bool(spec.get("is_boss", false)):
+			has_boss = true
+			break
+
+	if not is_inside_tree() or specs.size() <= 1 or has_boss:
+		_pending_spawns = 0
+		for i in range(specs.size()):
+			var spec := specs[i]
+			var arch := str(spec.get("archetype", "melee_hunter"))
+			var is_boss := bool(spec.get("is_boss", false))
+			spawn_enemy(arch, positions[i], area_index, is_boss)
+		return
+
+	# Staggered cinematic convergence from multiple perimeter bearings
+	_pending_spawns = specs.size()
+	for i in range(specs.size()):
+		var spec := specs[i]
+		var arch := str(spec.get("archetype", "melee_hunter"))
+		var pos := positions[i]
+		var delay := float(i) * 0.11
+		if delay <= 0.01:
+			_pending_spawns = maxi(0, _pending_spawns - 1)
+			spawn_enemy(arch, pos, area_index, false)
+			GameEvents.emit_vfx("teleport", pos, {"phase": "arrive", "shockwave": false})
+		else:
+			get_tree().create_timer(delay, false).timeout.connect(func() -> void:
+				if gen != _spawn_generation:
+					return
+				_pending_spawns = maxi(0, _pending_spawns - 1)
+				spawn_enemy(arch, pos, area_index, false)
+				GameEvents.emit_vfx("teleport", pos, {"phase": "arrive", "shockwave": false})
+			)
 
 
 func spawn_enemy(archetype: String, world_pos: Vector2, area_index: int, is_boss: bool = false) -> EnemyBase:
@@ -66,6 +163,9 @@ func spawn_boss_minion(archetype: String, near_pos: Vector2, area_index: int) ->
 	var enemy := spawn_enemy(archetype, pos, area_index, false)
 	if enemy != null:
 		enemy.is_boss_summon = true
+		var hp_mult := balance.boss_summon_hp_scale if balance != null else 0.45
+		enemy.max_health = maxf(25.0, enemy.max_health * hp_mult)
+		enemy.current_health = enemy.max_health
 		GameEvents.emit_vfx("teleport", pos, {"phase": "arrive", "shockwave": false})
 	return enemy
 
@@ -87,6 +187,8 @@ func get_active_enemies() -> Array:
 
 
 func clear_all() -> void:
+	_spawn_generation += 1
+	_pending_spawns = 0
 	for e in _active:
 		if e != null and is_instance_valid(e):
 			e.queue_free()
@@ -105,7 +207,7 @@ func _on_enemy_died(enemy: EnemyBase, world_pos: Vector2) -> void:
 		orb.global_position = world_pos
 		orb.heal_amount = balance.heal_pickup_amount
 		pickup_parent.call_deferred("add_child", orb)
-	if get_active_enemies().is_empty():
+	if _pending_spawns <= 0 and get_active_enemies().is_empty():
 		all_enemies_cleared.emit()
 
 

@@ -106,10 +106,10 @@ func compute_threat_skulls(victory: bool) -> int:
 
 static func get_threat_title(skulls: int) -> String:
 	match clampi(skulls, 1, 5):
-		5: return "APEX PHANTOM"
-		4: return "LETHAL OPERATIVE"
-		3: return "RIFT EXECUTIONER"
-		2: return "SHADOW STALKER"
+		5: return "APEX"
+		4: return "LETHAL"
+		3: return "EXECUTIONER"
+		2: return "STALKER"
 		_: return "INITIATE"
 
 

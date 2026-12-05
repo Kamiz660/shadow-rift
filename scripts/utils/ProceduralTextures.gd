@@ -159,7 +159,9 @@ static func create_burst_particles(opts: Dictionary) -> GPUParticles2D:
 	else:
 		mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
 
-	var dir2: Vector2 = (opts.get("direction", Vector2.RIGHT) as Vector2).normalized()
+	var raw_dir: Variant = opts.get("direction", Vector2.RIGHT)
+	var dir2: Vector2 = raw_dir if raw_dir is Vector2 else (Vector2(raw_dir.x, raw_dir.y) if raw_dir is Vector3 else Vector2.RIGHT)
+	dir2 = dir2.normalized() if dir2.length_squared() > 0.0001 else Vector2.RIGHT
 	mat.direction = Vector3(dir2.x, dir2.y, 0.0)
 	mat.spread = float(opts.get("spread", 180.0))
 	mat.initial_velocity_min = float(opts.get("min_speed", 60.0))

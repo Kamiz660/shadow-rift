@@ -27,11 +27,14 @@ static func find_enemies_on_segment(enemies: Array, from_pos: Vector2, to_pos: V
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var pos := (enemy as Node2D).global_position
-		var closest := Geometry2D.get_closest_point_to_segment(pos, from_pos, to_pos)
-		var total_radius := hit_radius + _get_hurt_radius(enemy)
-		if pos.distance_to(closest) <= total_radius:
+		if segment_hits_circle(from_pos, to_pos, pos, hit_radius + _get_hurt_radius(enemy)):
 			hits.append(enemy)
 	return hits
+
+
+static func segment_hits_circle(from_pos: Vector2, to_pos: Vector2, target_pos: Vector2, total_radius: float) -> bool:
+	var closest := Geometry2D.get_closest_point_to_segment(target_pos, from_pos, to_pos)
+	return target_pos.distance_to(closest) <= total_radius
 
 
 static func closest_enemy(enemies: Array, center: Vector2, max_range: float = INF) -> Node2D:

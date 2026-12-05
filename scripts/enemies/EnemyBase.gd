@@ -29,6 +29,9 @@ var facing_dir: Vector2 = Vector2.LEFT
 var knockback_vel: Vector2 = Vector2.ZERO
 var hit_flash_timer: float = 0.0
 var telegraph_data: Dictionary = {}
+var visual_jump_height: float = 0.0
+var cadence_scale: float = 1.0
+var is_stunned: bool = false
 
 var _is_dead: bool = false
 var _ai: Node = null
@@ -60,6 +63,13 @@ func initialize(
 
 	var hp_scale := 1.0 + float(maxi(0, area_index - 1)) * balance.enemy_area_hp_scale
 	var dmg_scale := 1.0 + float(maxi(0, area_index - 1)) * balance.enemy_area_damage_scale
+	cadence_scale = maxf(0.62, 1.0 / (1.0 + float(maxi(0, area_index - 1)) * balance.enemy_area_cadence_scale))
+	if not is_boss and area_index >= 4:
+		var extra_slow := balance.area45_nonboss_slowdown + (0.16 if area_index >= 5 else 0.0)
+		cadence_scale *= extra_slow
+	visual_jump_height = 0.0
+	is_stunned = false
+	telegraph_data.clear()
 
 	match archetype:
 		"melee_hunter":
@@ -88,7 +98,7 @@ func initialize(
 			hurt_radius = 24.0 if not is_boss else 32.0
 			if is_boss:
 				max_health *= balance.final_boss_hp_multiplier
-				attack_damage *= 1.25
+				attack_damage *= balance.final_boss_damage_multiplier
 
 	current_health = max_health
 	_is_dead = false
@@ -126,6 +136,24 @@ func turn_toward(target_dir: Vector2, delta: float, rate_multiplier: float = 1.0
 	facing_dir = Vector2.RIGHT.rotated(next_ang)
 
 
+func get_angle_to_target(target_dir: Vector2) -> float:
+	if target_dir.length_squared() < 0.0001 or facing_dir.length_squared() < 0.0001:
+		return 0.0
+	return absf(facing_dir.angle_to(target_dir.normalized()))
+
+
+func needs_turn_to_face(target_dir: Vector2, max_deg: float = 55.0) -> bool:
+	return get_angle_to_target(target_dir) > deg_to_rad(max_deg)
+
+
+func compute_attack_windup_duration(base_duration: float, target_dir: Vector2, is_circle: bool = false) -> float:
+	## Realistic turning penalty: flanking or teleporting behind an enemy adds
+	## noticeable windup delay as it pivots; area cadence never speeds up turning.
+	var angle_frac := clampf(get_angle_to_target(target_dir) / PI, 0.0, 1.0)
+	var turn_penalty := angle_frac * (0.48 if is_circle else 0.78)
+	return maxf(0.15, base_duration * cadence_scale + turn_penalty)
+
+
 func apply_knockback(impulse: Vector2) -> void:
 	var resist := 0.35 if archetype == "heavy_guardian" else (0.55 if archetype == "void_cleaver" else 1.0)
 	if is_boss:
@@ -141,10 +169,40 @@ func is_dead() -> bool:
 	return _is_dead
 
 
-func take_damage(amount: float, _meta: Dictionary = {}) -> float:
+func compute_directional_damage_multiplier(meta: Dictionary) -> float:
+	## Non-boss HeavyGuardian ("Tank") rewards positioning:
+	## Front stays at 1.0x, sides/non-melee rear take 1.5x, Melee Backstab jumps to 4.0x,
+	## and Wall-Crash stunned exposes all sides to 1.5x minimum.
+	if archetype != "heavy_guardian" or is_boss or is_tutorial_dummy:
+		return 1.0
+	if bool(meta.get("is_backstab", false)):
+		var base_bs := balance.backstab_multiplier if balance != null else 3.0
+		return 4.0 / maxf(1.0, base_bs)
+	if is_stunned:
+		return 1.5
+	var src_pos: Vector2 = Vector2.ZERO
+	if meta.has("attacker_pos"):
+		src_pos = meta["attacker_pos"]
+	elif player != null and is_instance_valid(player):
+		src_pos = player.global_position
+	else:
+		return 1.0
+	var to_src := VectorUtils.safe_direction(global_position, src_pos, facing_dir)
+	var f := facing_dir.normalized() if facing_dir.length_squared() > 0.0001 else Vector2.LEFT
+	var dot := clampf(f.dot(to_src), -1.0, 1.0)
+	# Front +/- 60 deg stays 1.0x; sides and rear take 1.5x
+	if dot < 0.50:
+		return 1.5
+	if not Engine.is_editor_hint() and str(meta.get("source", "")) in ["normal", "melee_slash"]:
+		GameEvents.emit_sfx("parry_heavy", 0.05)
+	return 1.0
+
+
+func take_damage(amount: float, meta: Dictionary = {}) -> float:
 	if _is_dead:
 		return 0.0
-	var dealt := minf(current_health, maxf(0.0, amount))
+	var scaled_amount := maxf(0.0, amount) * compute_directional_damage_multiplier(meta)
+	var dealt := minf(current_health, scaled_amount)
 	if is_tutorial_dummy:
 		hit_flash_timer = 0.14
 		current_health = maxf(max_health * 0.35, current_health - dealt)

@@ -1,0 +1,20 @@
+# Enforce consistent LF endings for Godot text resources, scripts, config, and tools
+*.gd text=auto eol=lf
+*.tscn text=auto eol=lf
+*.tres text=auto eol=lf
+*.gdshader text=auto eol=lf
+*.godot text=auto eol=lf
+*.import text=auto eol=lf
+*.uid text=auto eol=lf
+*.cfg text=auto eol=lf
+*.py text=auto eol=lf
+*.md text=auto eol=lf
+*.json text=auto eol=lf
+
+# Binary audio, image, and font assets
+*.wav binary
+*.ogg binary
+*.png binary
+*.webp binary
+*.ttf binary
+*.otf binary

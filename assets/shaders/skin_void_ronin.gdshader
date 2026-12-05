@@ -32,6 +32,6 @@ void fragment() {
 	float dist = clamp(length(v_local) / 20.0, 0.0, 1.0);
 	vec3 col = mix(cloak_base.rgb, cloak_vein.rgb, mist * 0.65);
 	col += hem_glow.rgb * smoothstep(0.65, 1.0, dist) * (0.45 + 0.35 * mist);
-	col = mix(col, vec3(0.99, 0.64, 0.69), flash_amount);
+	col = mix(col, vec3(1.0, 1.0, 1.0), flash_amount);
 	COLOR = vec4(col, COLOR.a);
 }

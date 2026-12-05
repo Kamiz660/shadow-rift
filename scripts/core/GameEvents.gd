@@ -65,11 +65,16 @@ signal dash_trail_updated(dash_id: int, end_pos: Vector2, is_reset: bool, chain:
 signal ammo_changed(current: int, max_ammo: int)
 @warning_ignore("unused_signal")
 signal debug_jump_requested(area_index: int, start_boss: bool)
+@warning_ignore("unused_signal")
+signal musical_cue_triggered(cue_name: String, meta: Dictionary)
 
 var hud_layout_preset: int = GameConfig.HudLayoutPreset.CLASSIC_BOTTOM_CENTER
 var ult_meter_style: int = GameConfig.UltMeterStyle.FLASHY_REACTOR_BAR
 var arena_visual_style: int = GameConfig.ArenaVisualStyle.STYLE_A_CYBER_OBSIDIAN
 var player_skin: int = GameConfig.PlayerSkin.CYBER_NINJA
+var sync_enemy_skins: bool = false
+var boss_variant: int = GameConfig.BossVariant.COMBINED_REGENT
+var combat_music_mode: int = GameConfig.CombatMusicMode.OFF
 var show_damage_numbers: bool = false
 var show_debug_cones: bool = false
 var screen_shake_enabled: bool = true
@@ -86,6 +91,10 @@ func emit_sfx(sfx_name: String, pitch_variance: float = 0.06) -> void:
 	sfx_requested.emit(sfx_name, pitch_variance)
 
 
+func emit_musical_cue(cue_name: String, meta: Dictionary = {}) -> void:
+	musical_cue_triggered.emit(cue_name, meta)
+
+
 func emit_shake(intensity: float, duration: float = 0.14) -> void:
 	if screen_shake_enabled:
 		screen_shake_requested.emit(intensity, duration)
@@ -96,6 +105,9 @@ func apply_settings(settings: Dictionary) -> void:
 	ult_meter_style = int(settings.get("ult_meter_style", ult_meter_style))
 	arena_visual_style = int(settings.get("arena_visual_style", arena_visual_style))
 	player_skin = int(settings.get("player_skin", player_skin))
+	sync_enemy_skins = bool(settings.get("sync_enemy_skins", sync_enemy_skins))
+	boss_variant = int(settings.get("boss_variant", boss_variant))
+	combat_music_mode = int(settings.get("combat_music_mode", combat_music_mode))
 	show_damage_numbers = bool(settings.get("show_damage_numbers", show_damage_numbers))
 	show_debug_cones = bool(settings.get("show_debug_cones", show_debug_cones))
 	screen_shake_enabled = bool(settings.get("screen_shake_enabled", screen_shake_enabled))
@@ -109,6 +121,9 @@ func export_settings() -> Dictionary:
 		"ult_meter_style": ult_meter_style,
 		"arena_visual_style": arena_visual_style,
 		"player_skin": player_skin,
+		"sync_enemy_skins": sync_enemy_skins,
+		"boss_variant": boss_variant,
+		"combat_music_mode": combat_music_mode,
 		"show_damage_numbers": show_damage_numbers,
 		"show_debug_cones": show_debug_cones,
 		"screen_shake_enabled": screen_shake_enabled,

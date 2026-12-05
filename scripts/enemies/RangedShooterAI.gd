@@ -16,6 +16,7 @@ const PROJECTILE_SCENE := preload("res://scenes/entities/Projectile.tscn")
 var state: State = State.HOLD
 var _enemy: EnemyBase = null
 var _state_timer: float = 0.0
+var _track_total: float = 0.84
 var _cd_timer: float = 0.85
 var _reposition_timer: float = 0.0
 var _strafe_sign: float = 1.0
@@ -36,7 +37,8 @@ func tick_ai(delta: float) -> void:
 	var player := _enemy.player
 	if player == null or not is_instance_valid(player) or (player.has_method("is_dead") and player.is_dead()):
 		_enemy.velocity = _enemy.knockback_vel
-		_enemy.move_and_slide()
+		if _enemy.is_inside_tree():
+			_enemy.move_and_slide()
 		MovementSystem.clamp_body_to_arena(_enemy, 22.0)
 		return
 
@@ -52,7 +54,7 @@ func tick_ai(delta: float) -> void:
 			if dist < bal.ranged_shooter_reposition_min_range:
 				state = State.REPOSITION
 				_reposition_timer = 0.70
-			elif _cd_timer <= 0.0:
+			elif _cd_timer <= 0.0 and not _enemy.needs_turn_to_face(to_player, 58.0):
 				_begin_sniper_track(to_player, bal)
 
 		State.REPOSITION:
@@ -78,7 +80,7 @@ func tick_ai(delta: float) -> void:
 			_aim_dir = _enemy.facing_dir
 			_enemy.velocity = _enemy.knockback_vel * 0.25
 			_state_timer -= delta
-			var t_frac := 1.0 - clampf(_state_timer / maxf(0.01, bal.sniper_track_duration), 0.0, 1.0)
+			var t_frac := 1.0 - clampf(_state_timer / maxf(0.01, _track_total), 0.0, 1.0)
 			_enemy.telegraph_data = {
 				"type": "line",
 				"dir": _aim_dir,
@@ -89,14 +91,15 @@ func tick_ai(delta: float) -> void:
 			}
 			if _state_timer <= 0.0:
 				state = State.TELEGRAPH_LOCK
-				_state_timer = bal.sniper_lock_duration
+				_state_timer = bal.sniper_lock_duration * _enemy.cadence_scale
 				GameEvents.emit_sfx("skill_ready", 0.03)
 
 		State.TELEGRAPH_LOCK:
 			# Dead-still lock-on window: punishes standing still, rewards late dodge
 			_enemy.velocity = _enemy.knockback_vel * 0.15
 			_state_timer -= delta
-			var l_frac := 1.0 - clampf(_state_timer / maxf(0.01, bal.sniper_lock_duration), 0.0, 1.0)
+			var lock_total := maxf(0.01, bal.sniper_lock_duration * _enemy.cadence_scale)
+			var l_frac := 1.0 - clampf(_state_timer / lock_total, 0.0, 1.0)
 			_enemy.telegraph_data = {
 				"type": "line",
 				"dir": _aim_dir,
@@ -108,8 +111,8 @@ func tick_ai(delta: float) -> void:
 			if _state_timer <= 0.0:
 				_fire_sniper_shot()
 				state = State.RECOVER
-				_state_timer = bal.ranged_shooter_recover_duration
-				_cd_timer = bal.ranged_shooter_attack_cooldown
+				_state_timer = bal.ranged_shooter_recover_duration * _enemy.cadence_scale
+				_cd_timer = bal.ranged_shooter_attack_cooldown * _enemy.cadence_scale
 				_enemy.telegraph_data.clear()
 
 		State.RECOVER:
@@ -124,15 +127,16 @@ func tick_ai(delta: float) -> void:
 				else:
 					state = State.HOLD
 
-	_enemy.move_and_slide()
+	if _enemy.is_inside_tree():
+		_enemy.move_and_slide()
 	MovementSystem.clamp_body_to_arena(_enemy, 22.0)
 
 
 func _begin_sniper_track(to_player: Vector2, bal: BalanceConfig) -> void:
 	state = State.TELEGRAPH_TRACK
-	_state_timer = bal.sniper_track_duration
-	_aim_dir = to_player
-	_enemy.facing_dir = _aim_dir
+	_track_total = _enemy.compute_attack_windup_duration(bal.sniper_track_duration, to_player)
+	_state_timer = _track_total
+	_aim_dir = _enemy.facing_dir
 	GameEvents.emit_sfx("enemy_telegraph_ranged", 0.06)
 
 

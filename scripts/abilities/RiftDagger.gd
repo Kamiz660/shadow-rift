@@ -114,6 +114,7 @@ func _collect_blade(from_teleport: bool) -> void:
 		DamageSystem.apply_hit(enemy, spin_dmg, {
 			"source": "rift_spin",
 			"hit_pos": enemy_pos,
+			"attacker_pos": grab_pos,
 		})
 		if enemy.has_method("apply_knockback"):
 			var push_dir := VectorUtils.safe_direction(grab_pos, enemy_pos)

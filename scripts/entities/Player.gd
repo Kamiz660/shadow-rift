@@ -262,6 +262,7 @@ func _perform_melee_slash(dir: Vector2, enemies: Array) -> void:
 			"is_backstab": is_bs,
 			"is_empowered": empower_mult > 1.01,
 			"hit_pos": enemy_pos,
+			"attacker_pos": global_position,
 		})
 		any_hit = true
 		hit_count += 1

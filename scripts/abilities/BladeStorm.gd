@@ -73,7 +73,9 @@ func _deal_aura_tick() -> void:
 			"source": "blade_storm",
 			"hit_pos": (enemy as Node2D).global_position,
 		})
-	GameEvents.emit_sfx("blade_storm_tick", 0.14)
+	GameEvents.emit_sfx("blade_storm_tick", 0.12)
+	if hits.size() >= 2 and randf() < 0.45:
+		GameEvents.emit_sfx("parry_light", 0.08)
 
 
 func _spawn_aura() -> void:

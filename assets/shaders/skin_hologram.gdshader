@@ -33,7 +33,7 @@ void fragment() {
 
 	vec3 col = mix(base.rgb, tint, 0.55) * scan * flicker;
 	col += tint * (0.28 + 0.25 * pow(rad, 1.8));
-	col = mix(col, vec3(0.99, 0.64, 0.69), flash_amount);
+	col = mix(col, vec3(1.0, 1.0, 1.0), flash_amount);
 	float alpha = base.a * clamp(0.72 + 0.28 * scan, 0.48, 0.96);
 	COLOR = vec4(col, alpha);
 }

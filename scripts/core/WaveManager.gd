@@ -33,6 +33,7 @@ var current_wave: int = 0
 var total_waves: int = 2
 var _enemy_manager: EnemyManager = null
 var _running: bool = false
+var _generation: int = 0
 
 
 func setup(enemy_manager: EnemyManager) -> void:
@@ -42,6 +43,8 @@ func setup(enemy_manager: EnemyManager) -> void:
 
 
 func start_area(area_index: int, initial_delay: float = 0.0, starting_wave_idx: int = 0) -> void:
+	_generation += 1
+	var gen := _generation
 	current_area = clampi(area_index, 1, GameConfig.TOTAL_AREAS)
 	var waves: Array = AREA_WAVES.get(current_area, AREA_WAVES[1])
 	total_waves = waves.size()
@@ -51,13 +54,17 @@ func start_area(area_index: int, initial_delay: float = 0.0, starting_wave_idx: 
 	if initial_delay > 0.05:
 		GameEvents.wave_started.emit(current_area, current_wave, total_waves)
 		var timer := get_tree().create_timer(initial_delay, false)
-		timer.timeout.connect(_spawn_next_wave)
+		timer.timeout.connect(func() -> void:
+			if _generation == gen:
+				_spawn_next_wave()
+		)
 	else:
 		_spawn_next_wave()
 
 
 func stop() -> void:
 	_running = false
+	_generation += 1
 
 
 func _spawn_next_wave() -> void:
@@ -84,5 +91,9 @@ func _spawn_next_wave() -> void:
 func _on_all_enemies_cleared() -> void:
 	if not _running:
 		return
+	var gen := _generation
 	var timer := get_tree().create_timer(0.55, false)
-	timer.timeout.connect(_spawn_next_wave)
+	timer.timeout.connect(func() -> void:
+		if _generation == gen:
+			_spawn_next_wave()
+	)
